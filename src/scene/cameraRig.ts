@@ -132,6 +132,11 @@ export class CameraRig {
         break;
       }
     }
+    if (mode !== 'top') {
+      // Stay inside the lounge.
+      this.wantPos.x = THREE.MathUtils.clamp(this.wantPos.x, -3.75, 3.4);
+      this.wantPos.z = THREE.MathUtils.clamp(this.wantPos.z, -2.6, 2.75);
+    }
     const k = c.instant || !this.started ? 1 : 1 - Math.exp(-dt * 5.5);
     this.started = true;
     const before =

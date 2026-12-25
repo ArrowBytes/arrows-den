@@ -48,6 +48,7 @@ export class PoolScene {
   private key!: THREE.SpotLight;
   private ambient!: THREE.HemisphereLight;
   private lamp: THREE.Group | null = null;
+  private lampGlow: THREE.MeshBasicMaterial | null = null;
   private room: { root: THREE.Group; setBright: (b: boolean) => void; tick: (t: number) => boolean } | null =
     null;
   private env: THREE.WebGLRenderTarget | null = null;
@@ -107,7 +108,7 @@ export class PoolScene {
     this.world.rotation.x = -Math.PI / 2;
     this.scene.add(this.world);
     this.scene.background = new THREE.Color('#0b0806');
-    this.scene.fog = new THREE.Fog('#0b0806', 5, 14);
+    this.scene.fog = new THREE.Fog('#0b0806', 4, 18);
     this.level = this.startLevel();
     this.buildEnvironment();
     this.buildLights();
@@ -124,6 +125,7 @@ export class PoolScene {
     void import('./room').then((m) => {
       if (this.disposed) return;
       this.room = m.buildRoom(this.world);
+      this.reflectRoom();
       this.applyLighting();
     });
   }
@@ -194,6 +196,31 @@ export class PoolScene {
     disposeTree(s);
   }
 
+  /** Once the real room exists, the balls reflect that instead of the stand-in. */
+  private reflectRoom(): void {
+    if (!this.room || !this.lampGlow) return;
+    const hide = [this.balls.root, this.cue.root, this.overlay.root];
+    const was = hide.map((o) => o.visible);
+    for (const o of hide) o.visible = false;
+    const { background } = this.scene;
+    const glow = this.lampGlow.color.clone();
+    this.lampGlow.color.multiplyScalar(11);
+    this.lamp!.visible = true;
+    const gen = new THREE.PMREMGenerator(this.renderer);
+    const next = gen.fromScene(this.scene, 0, 0.05, 20, {
+      size: 256,
+      position: new THREE.Vector3(0, 0.3, 0),
+    });
+    gen.dispose();
+    this.lampGlow.color.copy(glow);
+    this.scene.background = background;
+    hide.forEach((o, i) => (o.visible = was[i]!));
+    this.env?.dispose();
+    this.env = next;
+    this.scene.environment = next.texture;
+    this.dirty = true;
+  }
+
   private buildLights(): void {
     this.key = new THREE.SpotLight('#ffe0b2', 1, 0, 1.12, 0.55, 1.6);
     this.key.position.set(0, 0, 1.32);
@@ -255,6 +282,7 @@ export class PoolScene {
     body.rotateX(Math.PI / 2);
     body.translate(-L / 2, 0, 0);
     g.add(new THREE.Mesh(body, shade));
+    this.lampGlow = glow;
     const under = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.06, 0.36), glow);
     under.rotation.x = Math.PI;
     under.position.z = -0.002;
@@ -350,6 +378,7 @@ export class PoolScene {
         this.lost = false;
         this.env?.dispose();
         this.buildEnvironment();
+        this.reflectRoom();
         this.scene.traverse((o) => {
           const m = (o as THREE.Mesh).material;
           if (m) for (const x of Array.isArray(m) ? m : [m]) x.needsUpdate = true;
@@ -566,7 +595,10 @@ export class PoolScene {
     const high = this.rig.camera.position.y > 1.25;
     if (this.lamp) this.lamp.visible = !high;
     const ceiling = this.room?.root.userData.ceiling as THREE.Object3D | undefined;
-    if (ceiling) ceiling.visible = this.rig.camera.position.y < 1.9;
+    const mist = this.room?.root.userData.mist as THREE.Object3D | undefined;
+    // From above, the edge of the lit air would draw a line across the room.
+    if (mist) mist.visible = !!this.room!.root.userData.misty && this.rig.camera.position.y < 0.6;
+    if (ceiling) ceiling.visible = this.rig.camera.position.y < 1.66;
     this.renderer.render(this.scene, this.rig.camera);
     this.watchSpeed(raw);
   };

@@ -160,7 +160,7 @@ export function Status() {
   if (training) return null;
   if (!game)
     return mode === 'practice' && phase === 'aim' ? (
-      <p className="text-center text-[13px] text-soft short:hidden">
+      <p className="surface px-3 py-1.5 text-center text-[13px] text-soft short:hidden">
         Free practice. Drag any ball to move it.
       </p>
     ) : null;
@@ -191,7 +191,7 @@ export function Status() {
   const all =
     game.kind === 'nine' ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div className="surface flex flex-col items-center gap-1.5 px-4 py-2 short:py-1">
       <div className="flex items-baseline gap-3 [text-shadow:0_1px_6px_#000]">
         {who && <span className="text-[13px] text-brass">{who}</span>}
         <strong className="font-serif text-[20px] font-medium short:text-[16px]">{line}</strong>
