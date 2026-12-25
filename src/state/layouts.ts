@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import type { BallPos, Rng, Table, PhysicsParams } from '../physics';
 import { load, save } from './storage';
 

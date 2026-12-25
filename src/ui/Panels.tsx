@@ -29,7 +29,10 @@ export function Drawer({
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    return () => from?.focus?.();
+    // A lesson or drill that just started wants the keys on the table.
+    return () => {
+      if (!useSession.getState().training) from?.focus?.();
+    };
   }, []);
   return (
     <aside

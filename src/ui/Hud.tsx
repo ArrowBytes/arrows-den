@@ -104,7 +104,7 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
     </>
   );
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 bg-linear-to-b from-black/60 to-transparent p-3 pb-8 short:p-2 short:pb-4">
+    <header className="recede pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 bg-linear-to-b from-black/60 to-transparent p-3 pb-8 short:p-2 short:pb-4">
       <div className="pointer-events-auto flex items-center gap-1">
         <h1 className="mr-3 font-serif text-[19px] leading-none font-medium tracking-tight whitespace-nowrap max-lg:hidden">
           Low Light Billiards
@@ -191,10 +191,12 @@ export function Status() {
   const all =
     game.kind === 'nine' ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
   return (
-    <div className="surface flex flex-col items-center gap-1.5 px-4 py-2 short:py-1">
+    <div className="surface flex flex-col items-center gap-1.5 px-4 py-2 max-sm:flex-row max-sm:flex-wrap max-sm:justify-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-3 max-sm:py-1.5 short:py-1">
       <div className="flex items-baseline gap-3 [text-shadow:0_1px_6px_#000]">
         {who && <span className="text-[13px] text-brass">{who}</span>}
-        <strong className="font-serif text-[20px] font-medium short:text-[16px]">{line}</strong>
+        <strong className="font-serif text-[20px] font-medium max-sm:text-[17px] short:text-[16px]">
+          {line}
+        </strong>
         {game.players === 2 && (
           <span className="num text-[13px] text-soft">
             {game.score[0]}–{game.score[1]}
@@ -206,7 +208,11 @@ export function Status() {
           </span>
         )}
       </div>
-      <div className="flex flex-wrap justify-center gap-0.5 short:hidden" aria-label="Balls on the table">
+      <div
+        className="flex flex-wrap justify-center gap-0.5 max-sm:hidden short:hidden"
+        role="img"
+        aria-label={`On the table: ${game.onTable.filter((b) => b).join(', ')}`}
+      >
         {all.map((b) => (
           <BallIcon key={b} id={b} size={18} dim={!game.onTable.includes(b)} />
         ))}
@@ -327,14 +333,18 @@ export function Readout() {
   const phase = useSession((s) => s.phase);
   const { aids } = useAids();
   const c = q?.contact;
-  if (phase !== 'aim' || !c || !(aids.fraction || aids.effects || aids.margin)) return null;
+  const breaking = useSession((s) => s.game?.phase === 'break');
+  const overhead = useSession((s) => s.camera === 'top');
+  if (phase !== 'aim' || breaking || !c || !(aids.fraction || aids.effects || aids.margin)) return null;
   const cut = Math.abs(toDeg(c.cut));
   const off = Math.sin(c.cut) * 20;
   const m = live.margin;
   const f = (r: number): string =>
     `${Math.abs(toDeg(r)).toFixed(1)}° ${Math.abs(toDeg(r)) < 0.05 ? '' : r > 0 ? 'left' : 'right'}`;
   return (
-    <div className="surface flex items-center gap-3 px-3 py-2 text-[13px] short:gap-2 short:px-2 short:py-1">
+    <div
+      className={`surface flex items-center gap-3 px-3 py-2 text-[13px] ${overhead ? 'max-sm:hidden' : ''} short:gap-2 short:px-2 short:py-1`}
+    >
       {aids.fraction && (
         <>
           <svg viewBox="-26 -13 52 26" width="76" height="38" aria-hidden="true">
@@ -408,7 +418,7 @@ export function Toolbar() {
     </button>
   );
   return (
-    <div className="surface pointer-events-auto flex items-center p-1">
+    <div className="recede surface pointer-events-auto flex items-center p-1">
       <select
         aria-label="Camera"
         value={camera}
@@ -482,10 +492,10 @@ export function Hint() {
   const breaking = useSession((s) => s.game?.phase === 'break');
   if (seen || busy || phase !== 'aim') return null;
   return (
-    <p className="surface max-w-sm px-3 py-2 text-center text-[14px]">
+    <p className="surface max-w-sm px-3 py-2 text-center text-[14px] max-sm:mx-auto">
       {breaking
-        ? 'Drag the table to aim, then press Shoot. This one opens the rack.'
-        : 'Tap a ball to aim at it, then drag to fine-tune. When the orange line runs into a pocket, shoot.'}
+        ? 'Drag to aim, then press Shoot to break.'
+        : 'Tap a ball to aim at it, then drag. When the orange line runs into a pocket, shoot.'}
     </p>
   );
 }

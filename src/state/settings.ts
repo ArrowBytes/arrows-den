@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { create } from 'zustand';
 import { DEFAULT_PARAMS, makeTable, type PhysicsParams, type Table } from '../physics';
 import { load, save } from './storage';

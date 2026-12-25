@@ -56,6 +56,9 @@ export class PoolScene {
   private raf = 0;
   private lastFrame = 0;
   private dirty = true;
+  private previewAfter = 0;
+  private previewAt = 0;
+  private marginCost = 0;
   private previewDirty = true;
   private preview: Preview | null = null;
   private readoutAt = 0;
@@ -536,6 +539,7 @@ export class PoolScene {
       return;
     }
     this.aimingUntil = performance.now() + 250;
+    document.documentElement.dataset.aiming = '1';
     const fine = e.shiftKey;
     if (!fine && (s.camera === 'top' || s.camera === 'orbit')) {
       const t = this.tablePoint(e);
@@ -550,6 +554,7 @@ export class PoolScene {
   private readonly up = (e: PointerEvent): void => {
     const q = this.pointers.get(e.pointerId);
     this.pointers.delete(e.pointerId);
+    delete document.documentElement.dataset.aiming;
     const s = useSession.getState();
     if (q && !q.moved && q.button === 0 && s.phase === 'aim' && e.type === 'pointerup') {
       const id = this.pickBall(e);
@@ -574,7 +579,7 @@ export class PoolScene {
     const dt = Math.min(raw, 0.05);
     const s = useSession.getState();
     if (this.play) this.advancePlay(s, raw);
-    if (this.previewDirty && s.phase === 'aim') this.refreshPreview(s, now);
+    if (this.previewDirty && s.phase === 'aim' && now >= this.previewAfter) this.refreshPreview(s, now);
     if (this.readoutPending && now - this.readoutAt > 90) this.publish(now);
     const c = cueBall(s.balls);
     const mesh = this.balls.position(0);
@@ -592,6 +597,9 @@ export class PoolScene {
     this.dirty = false;
     this.placeCue(s);
     this.overlay.root.visible = s.phase === 'aim';
+    // Seen from far overhead the table itself must not fade into the dark.
+    (this.scene.fog as THREE.Fog).near = Math.max(4, this.rig.camera.position.y * 1.6);
+    (this.scene.fog as THREE.Fog).far = Math.max(18, this.rig.camera.position.y * 4);
     const high = this.rig.camera.position.y > 1.25;
     if (this.lamp) this.lamp.visible = !high;
     const ceiling = this.room?.root.userData.ceiling as THREE.Object3D | undefined;
@@ -634,6 +642,7 @@ export class PoolScene {
 
   private refreshPreview(s: Session, now: number): void {
     this.previewDirty = false;
+    this.previewAt = now;
     const cue = cueBall(s.balls);
     if (!cue || s.game?.phase === 'over') {
       this.preview = null;
@@ -643,7 +652,12 @@ export class PoolScene {
     }
     const { p, table } = world();
     const shot = currentShot(s);
+    const t0 = performance.now();
     this.preview = computePreview(s.balls, shot, table, p);
+    // On a slow device a full rack can take longer than a frame to predict. Give the frames in between back to
+    // the cue and camera, so aiming stays smooth and only the guide lines trail by a moment.
+    const cost = performance.now() - t0;
+    this.previewAfter = cost > 9 ? now + cost * 2.5 : 0;
     this.drawOverlay(s, null);
     this.readoutPending = true;
     if (now - this.readoutAt > 90) this.publish(now);
@@ -689,9 +703,17 @@ export class PoolScene {
     useSession.setState({ readout: q });
     this.onPreview?.(s, q);
     const { aids } = activeAids();
-    if (aids.margin && q?.contact && q.pocket !== null) {
+    // The search replays the shot some twenty times. A break has no margin worth showing, and a costly layout
+    // waits until the aim comes to rest.
+    const wanted = aids.margin && q?.contact && q.pocket !== null && s.game?.phase !== 'break';
+    if (wanted && this.marginCost > 6 && now - this.previewAt < 140) {
+      live.margin = null;
+      this.readoutPending = true;
+    } else if (wanted) {
+      const t0 = performance.now();
       const { p, table } = world();
-      const m = marginOfError(s.balls, currentShot(s), q.contact.ball, q.pocket, table, p);
+      const m = marginOfError(s.balls, currentShot(s), q.contact!.ball, q.pocket!, table, p);
+      this.marginCost = performance.now() - t0;
       live.margin = m;
       this.drawOverlay(s, m);
     } else live.margin = null;
@@ -740,7 +762,8 @@ export class PoolScene {
     const h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false);
     this.rig.aspect = w / h;
-    this.rig.covered = w < 640 && h > 520 ? Math.min(0.4, 230 / h) : 0;
+    this.rig.covered =
+      w < 640 && h > 520 ? Math.min(0.46, (matchMedia('(pointer: coarse)').matches ? 330 : 270) / h) : 0;
     this.rig.side = w >= 640 ? Math.min(0.3, 265 / w) : 0;
     this.overlay.resize(w, h);
     this.dirty = true;

@@ -302,7 +302,7 @@ export function TrainingCard() {
   return (
     <section
       aria-label={lesson ? 'Lesson' : 'Drill'}
-      className="surface scroll pointer-events-auto max-h-[calc(100dvh-10rem)] w-80 max-w-full p-4 text-[14px] max-sm:max-h-[38dvh] max-sm:w-full short:max-h-[calc(100dvh-6.5rem)] short:w-72 short:p-3"
+      className="surface scroll pointer-events-auto max-h-[calc(100dvh-10rem)] w-80 max-w-full p-4 text-[14px] max-sm:max-h-[38dvh] max-sm:w-full short:max-h-[calc(100dvh-7rem)] touch:short:max-h-[calc(100dvh-10rem)] short:w-72 short:p-3"
     >
       <div className="flex items-start justify-between gap-2">
         <h2 className="font-serif text-[19px] leading-snug font-medium">{lesson?.title ?? drill?.title}</h2>

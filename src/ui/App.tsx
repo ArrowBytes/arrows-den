@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PoolScene } from '../scene/PoolScene';
 import { sound } from '../scene/sound';
-import { decodeLayout } from '../state/layouts';
+import { decodeLayout, encodeLayout } from '../state/layouts';
 import { refreshAssist, startAssist, useAssist } from '../state/assist';
 import * as actions from '../state/session';
 import { newRack, setLayout, useSession } from '../state/session';
@@ -13,6 +13,8 @@ import { DrillsPanel, LearnPanel, ProgressPanel, TrainingCard } from './Learn';
 import { AnalysisCard, DiamondCard, PathCard } from './Assist';
 import { useSettings, world } from '../state/settings';
 import { Hint, Messages, Readout, Status, Toolbar, TopBar } from './Hud';
+import { FineAim } from './FineAim';
+import { Update } from './Update';
 import { useKeys } from './keys';
 import { LayoutsPanel, SettingsPanel, ShortcutsPanel } from './Panels';
 import { ShotConsole } from './ShotConsole';
@@ -69,6 +71,8 @@ export function App() {
           scene,
           session: useSession,
           actions,
+          link: () =>
+            `${location.origin}/?test#t=${encodeLayout(useSession.getState().balls, world().table)}`,
           settings: useSettings,
           assist: useAssist,
           coach: useCoach,
@@ -79,75 +83,108 @@ export function App() {
       console.error(e);
       setFail('webgl');
     }
-    const unlock = (): void => sound.unlock();
+    let byPointer = false;
+    const unlock = (): void => {
+      byPointer = true;
+      sound.unlock();
+    };
+    const typed = (): void => {
+      byPointer = false;
+    };
+    window.addEventListener('keydown', typed, true);
     window.addEventListener('pointerdown', unlock);
+    // After a mouse or touch press, give the keys back to the table; otherwise Space would press the same
+    // button again instead of shooting. Keyboard presses (detail 0) keep their focus.
+    const release = (e: MouseEvent): void => {
+      const el = e.target instanceof Element && e.target.closest<HTMLElement>('button, input[type=range]');
+      if (e.detail > 0 && el) el.blur();
+    };
+    const picked = (e: Event): void => {
+      if (byPointer && e.target instanceof HTMLSelectElement) e.target.blur();
+    };
+    window.addEventListener('click', release);
+    window.addEventListener('change', picked);
     return () => {
       for (const f of offs) f();
       scene?.dispose();
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', typed, true);
+      window.removeEventListener('click', release);
+      window.removeEventListener('change', picked);
     };
   }, []);
   return (
-    <main className="relative h-full w-full">
+    <main className="h-full w-full">
       <div ref={host} className="absolute inset-0" />
-      {fail !== 'none' && (
-        <div className="absolute inset-0 z-40 grid place-items-center bg-ink/95 p-6 text-center">
-          <div className="max-w-md">
-            <h2 className="font-serif text-2xl">
-              {fail === 'lost' ? 'The graphics stopped for a moment' : 'This browser cannot draw the table'}
-            </h2>
-            <p className="mt-3 text-soft">
-              {fail === 'lost'
-                ? 'Your device reclaimed the graphics memory. The table normally returns by itself; if it does not, reload the page. Your settings and progress are safe.'
-                : 'Low Light Billiards needs WebGL2. Update your browser, or turn on hardware acceleration in its settings, then reload.'}
-            </p>
-            <button className="btn btn-brass mt-5" onClick={() => location.reload()}>
-              Reload
-            </button>
-          </div>
-        </div>
-      )}
-      <TopBar onCoach={learning ? undefined : coach} />
-      <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2">
-        <div className={coaching ? 'max-sm:hidden' : 'contents'}>
-          <Status />
-        </div>
-        <Messages />
-        {!coaching && <Hint />}
-        {!coaching && (
-          <div className="sm:hidden">
-            <Readout />
+      <div className="relative h-full w-full">
+        {fail !== 'none' && (
+          <div className="absolute inset-0 z-40 grid place-items-center bg-ink/95 p-6 text-center">
+            <div className="max-w-md">
+              <h2 className="font-serif text-2xl">
+                {fail === 'lost' ? 'The graphics stopped for a moment' : 'This browser cannot draw the table'}
+              </h2>
+              <p className="mt-3 text-soft">
+                {fail === 'lost'
+                  ? 'Your device reclaimed the graphics memory. The table normally returns by itself; if it does not, reload the page. Your settings and progress are safe.'
+                  : 'Low Light Billiards needs WebGL2. Update your browser, or turn on hardware acceleration in its settings, then reload.'}
+              </p>
+              <button className="btn btn-brass mt-5" onClick={() => location.reload()}>
+                Reload
+              </button>
+            </div>
           </div>
         )}
-        <div className="w-full sm:hidden">
-          {learning ? <TrainingCard /> : <CoachCard />}
-          {!learning && <AnalysisCard />}
-        </div>
-      </div>
-      <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 max-sm:hidden short:top-12 short:left-2">
-        {learning ? <TrainingCard /> : <CoachCard />}
-        {!learning && <AnalysisCard />}
-        <DiamondCard />
-      </div>
-      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 sm:flex-row sm:items-end sm:justify-between short:p-2">
-        <div className="flex flex-wrap items-end gap-2 self-end max-sm:order-1 max-sm:w-full max-sm:justify-between sm:self-end">
-          <Toolbar />
-          <div className="max-sm:hidden">
-            <Readout />
+        <TopBar onCoach={learning ? undefined : coach} />
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2">
+          <div className={coaching ? 'max-sm:hidden' : 'recede'}>
+            <Status />
+          </div>
+          <Messages />
+          {!coaching && (
+            <div className="recede">
+              <Hint />
+            </div>
+          )}
+          {!coaching && (
+            <div className="sm:hidden">
+              <Readout />
+            </div>
+          )}
+          <div className="w-full sm:hidden">
+            {learning ? <TrainingCard /> : <CoachCard />}
+            {!learning && <AnalysisCard />}
           </div>
         </div>
-        <div className="flex flex-col items-end gap-2 self-end max-sm:order-2 max-sm:w-full max-sm:items-stretch short:flex-row-reverse">
-          <PathCard />
-          <ShotConsole />
+        <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 max-sm:hidden short:top-12 short:left-2">
+          {learning ? <TrainingCard /> : <CoachCard />}
+          {!learning && <AnalysisCard />}
+          <DiamondCard />
         </div>
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 sm:flex-row sm:items-end sm:justify-between short:p-2">
+          <div className="flex flex-wrap items-end gap-2 self-end max-sm:order-1 max-sm:w-full max-sm:justify-between sm:self-end">
+            <div className="flex flex-col gap-2 max-sm:w-full">
+              <FineAim className="hidden touch:short:flex" />
+              <Toolbar />
+            </div>
+            <div className={`max-sm:hidden ${coaching ? 'short:hidden' : ''}`}>
+              <Readout />
+            </div>
+          </div>
+          <div className="flex flex-col items-end gap-2 self-end max-sm:order-2 max-sm:w-full max-sm:items-stretch short:flex-row short:items-end">
+            <PathCard />
+            <FineAim className="hidden touch:tall:flex" />
+            <ShotConsole />
+          </div>
+        </div>
+        {panel === 'learn' && <LearnPanel />}
+        {panel === 'drills' && <DrillsPanel />}
+        {panel === 'progress' && <ProgressPanel />}
+        {panel === 'settings' && <SettingsPanel />}
+        {panel === 'layouts' && <LayoutsPanel />}
+        {panel === 'shortcuts' && <ShortcutsPanel />}
+        <Update />
       </div>
-      {panel === 'learn' && <LearnPanel />}
-      {panel === 'drills' && <DrillsPanel />}
-      {panel === 'progress' && <ProgressPanel />}
-      {panel === 'settings' && <SettingsPanel />}
-      {panel === 'layouts' && <LayoutsPanel />}
-      {panel === 'shortcuts' && <ShortcutsPanel />}
     </main>
   );
 }

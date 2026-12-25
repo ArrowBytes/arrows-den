@@ -279,12 +279,13 @@ export function ShotConsole() {
   }, []);
   const min = useSession((s) => s.elevation.min);
   const elev = useSession((s) => s.input.elevation);
+  const [steep, setSteep] = useState(false);
   const elevated = Math.max(min, elev) > 0.14;
   if (phase !== 'aim') return null;
   return (
     <section
       aria-label="Shot controls"
-      className="surface pointer-events-auto flex w-60 flex-col gap-3 p-3 max-sm:w-full max-sm:flex-row max-sm:items-end short:w-52 short:gap-2 short:p-2"
+      className="surface pointer-events-auto flex w-60 flex-col gap-3 p-3 max-sm:w-full max-sm:flex-row max-sm:items-center short:w-52 short:gap-1 short:p-2"
     >
       <div className="max-sm:w-28 max-sm:shrink-0 short:hidden">
         <TipPad />
@@ -298,12 +299,11 @@ export function ShotConsole() {
             <ElevationControl />
           </div>
         )}
-        <details className="group sm:tall:hidden">
-          <summary className="cursor-pointer list-none text-[12px] text-soft">
-            Cue angle <span className="num text-paper">{deg(Math.max(min, elev)).toFixed(0)}°</span>
-          </summary>
-          <ElevationControl />
-        </details>
+        {steep && (
+          <div className="sm:tall:hidden">
+            <ElevationControl />
+          </div>
+        )}
         <div className="flex items-center justify-between gap-1 text-[12px]">
           <select
             value={cue}
@@ -311,12 +311,23 @@ export function ShotConsole() {
             className="min-w-0 flex-1 text-[13px]"
             onChange={(e) => setInput({ cue: e.target.value as CueKind })}
           >
-            <option value="playing">Playing cue</option>
-            <option value="jump">Jump cue</option>
-            <option value="break">Break cue</option>
+            <option value="playing">Playing</option>
+            <option value="jump">Jump</option>
+            <option value="break">Break</option>
           </select>
           <button
-            className={`btn btn-quiet px-2 ${locked ? 'on' : ''}`}
+            className={`btn btn-quiet px-2 sm:tall:hidden ${steep ? 'on' : ''}`}
+            aria-expanded={steep}
+            aria-label={`Cue angle ${deg(Math.max(min, elev)).toFixed(0)} degrees`}
+            onClick={() => setSteep(!steep)}
+          >
+            <svg viewBox="0 0 16 12" width="16" height="12" aria-hidden="true">
+              <path d="M1 11H15M1 11L14 2" stroke="currentColor" strokeWidth="1.5" fill="none" />
+            </svg>
+            <span className="num">{deg(Math.max(min, elev)).toFixed(0)}°</span>
+          </button>
+          <button
+            className={`btn btn-quiet px-2 touch:hidden ${locked ? 'on' : ''}`}
             aria-pressed={locked}
             onClick={() => useSession.setState({ locked: !locked })}
             title="Lock aim (L)"

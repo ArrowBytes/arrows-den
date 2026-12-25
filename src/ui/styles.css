@@ -30,6 +30,7 @@
 }
 @custom-variant short (@media (max-height: 520px));
 @custom-variant tall (@media (min-height: 521px));
+@custom-variant touch (@media (pointer: coarse));
 
 html,
 body,
@@ -171,4 +172,64 @@ select option {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* While the aim is being dragged everything that is not needed for aiming steps back. */
+.recede {
+  transition: opacity 0.18s;
+}
+[data-aiming] .recede {
+  opacity: 0.18;
+}
+.fine-strip {
+  cursor: ew-resize;
+  background-image: linear-gradient(to right, rgb(236 220 192 / 0.4) 1px, transparent 1px);
+  background-size: 12px 12px;
+  background-repeat: repeat-x;
+  background-position: 0 calc(100% - 5px);
+  border-inline: 1px solid var(--color-line);
+}
+@media (pointer: coarse) {
+  .btn,
+  select,
+  summary {
+    min-height: 44px;
+  }
+  .btn {
+    min-width: 44px;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4em;
+  }
+  input[type='range'] {
+    height: 44px;
+  }
+  input[type='range']::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    margin-top: -11.5px;
+  }
+  input[type='range']::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+  }
+  /* Blurring a moving 3D view behind every panel costs phones dearly. */
+  .surface {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgb(16 12 9 / 0.93);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+main {
+  --safe-t: env(safe-area-inset-top, 0px);
+  padding: var(--safe-t) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
 }

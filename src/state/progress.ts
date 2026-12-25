@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from './zod';
 import { create } from 'zustand';
 import type { ShotAnalysis } from '../coach/analysis';
 import { onAnalysis } from './assist';

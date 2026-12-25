@@ -112,7 +112,7 @@ export class CameraRig {
         const W = this.table.W + 0.42;
         // Long side across the screen in landscape, up the screen in portrait.
         const h = portrait
-          ? Math.max(L / 2 / half, W / 2 / (half * this.aspect))
+          ? Math.max(L / 2 / half / (1 - this.covered - 0.06), W / 2 / (half * this.aspect))
           : Math.max(W / 2 / half, L / 2 / (half * this.aspect * (1 - this.side)));
         this.wantPos.set(0, h * (this.side ? 1.04 : 1.12) * z, 0);
         this.wantTarget.set(0, 0, 0);
