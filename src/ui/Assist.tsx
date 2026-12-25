@@ -31,7 +31,7 @@ export function JumpArc({ f }: { f: Flight }) {
               cx={X(o.d)}
               cy={Y(BALL_RADIUS)}
               r={BALL_RADIUS * k}
-              fill={o.clearance > 0 ? '#8a6a3c' : '#b3361c'}
+              fill={o.clearance > 5e-4 ? '#8a6a3c' : '#b3361c'}
             />
             <text x={X(o.d)} y={Y(BALL_RADIUS) + 3} textAnchor="middle" fontSize="8" fill="#fff">
               {o.id}
@@ -59,8 +59,8 @@ export function JumpArc({ f }: { f: Flight }) {
         Peak {cm(f.apex)} at {cm(f.apexAt)}.{' '}
         {f.landing !== null ? `Lands at ${cm(f.landing)}.` : 'Meets something in the air.'}
         {block && (
-          <strong className={`block font-medium ${block.clearance > 0 ? 'text-good' : 'text-foul'}`}>
-            {block.clearance > 0
+          <strong className={`block font-medium ${block.clearance > 5e-4 ? 'text-good' : 'text-foul'}`}>
+            {block.clearance > 5e-4
               ? `Clears the ${block.id} by ${cm(block.clearance)}`
               : `Clips the ${block.id}: ${cm(-block.clearance)} too low`}
           </strong>
@@ -193,7 +193,7 @@ export function AnalysisCard() {
       <p className="mt-1.5">{a.fix}</p>
       {reveal && (
         <p className="mt-1.5 text-[12px] text-soft">
-          On the table: yellow long dashes are the ideal line, red dots are your shot.
+          On the table: yellow dashes are the ideal line, red dots are your shot.
         </p>
       )}
       {can && (!a.potted || a.position === 'poor') && (

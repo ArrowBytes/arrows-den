@@ -33,18 +33,20 @@ export function describeFlight(balls: readonly BallPos[], r: SimResult, p: Physi
   });
   const tApex = Math.min(T, s.vz / p.g);
   const top = at(tApex);
+  // Measure against the whole hop, as if nothing were in the way, so a clipped ball reports how much height is missing.
+  const full = Math.max(T, (s.vz + Math.sqrt(s.vz * s.vz + 2 * p.g * Math.max(0, s.z - p.R))) / p.g);
   const obstacles = balls
     .filter((b) => b.id !== 0)
     .flatMap((b) => {
       let best = Infinity;
       for (let i = 0; i <= 160; i++) {
-        const q = at((T * i) / 160);
+        const q = at((full * i) / 160);
         best = Math.min(best, Math.hypot(q.x - b.x, q.y - b.y, q.z - p.R) - 2 * p.R);
       }
       const speed = Math.hypot(s.vx, s.vy) || 1;
       const lateral = Math.abs((b.x - s.x) * s.vy - (b.y - s.y) * s.vx) / speed;
       const along = ((b.x - s.x) * s.vx + (b.y - s.y) * s.vy) / speed;
-      return lateral < 2 * p.R && along > 0 && along < speed * T + 2 * p.R
+      return lateral < 2 * p.R && along > 0 && along < speed * full + 2 * p.R
         ? [{ id: b.id, d: dist(b), clearance: best }]
         : [];
     });
