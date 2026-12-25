@@ -285,7 +285,7 @@ export function ShotConsole() {
   return (
     <section
       aria-label="Shot controls"
-      className="surface pointer-events-auto flex w-60 flex-col gap-3 p-3 max-sm:w-full max-sm:flex-row max-sm:items-center short:w-52 short:gap-1 short:p-2"
+      className="surface pointer-events-auto flex w-60 flex-col gap-3 p-3 max-sm:w-full max-sm:flex-row max-sm:items-center short:w-60 short:gap-1 short:p-2"
     >
       <div className="max-sm:w-28 max-sm:shrink-0 short:hidden">
         <TipPad />

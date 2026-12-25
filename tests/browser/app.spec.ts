@@ -266,6 +266,28 @@ test('fine aim: a hundredth of a degree with Shift and on the touch strip', asyn
   }
 });
 
+test('ghost drill: break, ball in hand with the playing cue, then a scored miss', async ({ table: p }) => {
+  await menu(p, 'Drills');
+  await p.getByRole('button', { name: /^3 balls/ }).click();
+  await p.keyboard.press('Space');
+  await settled(p, 1);
+  const s = await p.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const q = (window as any).__llb.session.getState();
+    return { placing: q.placing, cue: q.input.cue, hold: q.hold };
+  });
+  expect(s).toEqual({ placing: true, cue: 'playing', hold: null });
+  await expect(p.getByRole('button', { name: 'Show me' })).toHaveCount(0);
+});
+
+test('questions hide the guides that would answer them', async ({ table: p }) => {
+  await menu(p, 'Lessons');
+  await p.getByRole('button', { name: /Tangent/ }).click();
+  await p.getByRole('button', { name: 'On your own' }).locator('visible=true').click();
+  await expect(p.getByText('Where does it go?').locator('visible=true')).toBeVisible();
+  await expect(p.getByText('° cut')).toHaveCount(0);
+});
+
 test('Space shoots after a button was clicked with the mouse', async ({ table: p }) => {
   await p.getByRole('button', { name: 'Practice' }).click();
   await p.keyboard.press('Space');

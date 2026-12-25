@@ -104,7 +104,7 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
     </>
   );
   return (
-    <header className="recede pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 bg-linear-to-b from-black/60 to-transparent p-3 pb-8 short:p-2 short:pb-4">
+    <header className="recede pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 bg-linear-to-b from-black/85 via-black/55 to-transparent p-3 pb-8 short:p-2 short:pb-4">
       <div className="pointer-events-auto flex items-center gap-1">
         <h1 className="mr-3 font-serif text-[19px] leading-none font-medium tracking-tight whitespace-nowrap max-lg:hidden">
           Low Light Billiards

@@ -386,7 +386,7 @@ export function TrainingCard() {
                 Try again
               </button>
             )}
-            {(!v || (over && !v.pass)) && Demo}
+            {(!v || (over && !v.pass)) && !(drill && item.goal.run) && Demo}
             {!v && q.stage === 'guided' && (
               <button className="btn btn-quiet" onClick={next}>
                 Skip

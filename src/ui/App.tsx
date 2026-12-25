@@ -136,7 +136,7 @@ export function App() {
           </div>
         )}
         <TopBar onCoach={learning ? undefined : coach} />
-        <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2">
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2 short:z-20">
           <div className={coaching ? 'max-sm:hidden' : 'recede'}>
             <Status />
           </div>

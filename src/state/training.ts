@@ -110,6 +110,8 @@ function lay(): void {
     // A question: the table only rests behind it.
     useSession.setState({ hold: 'Answer the question first.', asked: null });
     set({ verdict: null, review: null, chosen: null, zones: [] });
+    // Guides on the table behind would give the answer away.
+    useAidOverride.setState({ value: { preset: 'none', aids: PRESETS.none } });
     return;
   }
   const { p, table } = world();
@@ -278,7 +280,10 @@ function onShot(r: ShotRecord): boolean {
             note: pocketed ? `${pocketed} down on the break. Ball in hand.` : 'Ball in hand anywhere.',
             goesOn: true,
           };
-      useSession.setState({ placing: !done });
+      useSession.setState((o) => ({
+        placing: !done,
+        input: { ...o.input, cue: 'playing', speed: 2.2, a: 0, b: 0, elevation: 0 },
+      }));
     }
     const counts = v.goesOn || v.pass;
     const of = s.balls.length - 1;
