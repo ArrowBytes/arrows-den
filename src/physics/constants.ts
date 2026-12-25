@@ -32,7 +32,7 @@ export interface PhysicsParams {
   hopMin: number;
   /**
    * Cushion restitution (energy form, Mathavan 2010). The paper fitted 0.98 for snooker; pooltool uses 0.85.
-   * 0.95 is calibrated to WPA 8 (a firm stroke must run 4-4.5 table lengths); see docs/PHYSICS.md.
+   * 0.96 is calibrated to WPA 8 (a firm stroke must run 4-4.5 table lengths); see docs/PHYSICS.md.
    */
   eCushion: number;
   /** Ball-cushion friction. Mathavan (2010) fitted 0.14; pooltool 0.2. */
@@ -52,7 +52,7 @@ export const DEFAULT_PARAMS: Readonly<PhysicsParams> = Object.freeze({
   muBallC: 1.088,
   eSlate: 0.5,
   hopMin: 0.12,
-  eCushion: 0.95,
+  eCushion: 0.96,
   muCushion: 0.14,
 });
 

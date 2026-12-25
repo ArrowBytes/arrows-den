@@ -26,7 +26,11 @@ export default defineConfig({
           { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,svg,png}'], cleanupOutdatedCaches: true },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2,svg,png}'],
+        cleanupOutdatedCaches: true,
+        navigateFallbackDenylist: [/^\/licences/],
+      },
     }),
   ],
   worker: { format: 'es' },

@@ -201,7 +201,7 @@ export const LESSONS: readonly Lesson[] = [
           rails: [0, 0],
           cueIn: { x: 2.6, y: 0, w: 0.9, h: 1 },
         },
-        ideal: { speed: 1.02 },
+        ideal: { speed: 0.9 },
         near: 0,
       },
       {

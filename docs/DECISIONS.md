@@ -1,0 +1,34 @@
+# Decisions
+
+**Tools**
+
+- TypeScript stays on 6.0 because typescript-eslint did not support a later version when the project began.
+- No bloom pass. Soft glows sit around the few light sources instead. Full-screen bloom costs integrated graphics more than it adds, and responsive controls rank above atmosphere.
+- The room has no real lights. Its light is computed once per vertex when it is built. Only the table and balls are lit live.
+- Physics previews run on the main thread because they must appear in the same frame. When a prediction is slow, frames in between go to the cue and camera, and the guides trail slightly. Coaching, landing areas, diamond systems and lesson solutions run in a worker.
+
+**Rules**
+
+- 9-ball follows the WPA rules in force from September 2025, with the changes of February 2026.
+- The rack puts the 1 on the foot spot by default. The WPA's 9 on the spot is an option in Settings.
+- The three-point break rule applies only with two players.
+- A scooped jump is a foul, as the brief asks, although the 2026 changes relaxed how some miscues are judged.
+- 8-ball calls follow your aim unless you pick a ball and pocket, so you never have to fill in a form before an obvious shot.
+
+**Physics**
+
+- Tip positions are measured in the cue's frame. See [PHYSICS.md](PHYSICS.md) for this, the cushion calibration and the cluster solver.
+- Side pocket shelf depth, hole sizes and point rounding are the middle of WPA ranges or pooltool's published table.
+
+**Teaching**
+
+- The target pocket is inferred from the aim: the pocket the object ball is heading for, within about 3 degrees. Lessons and drills name it themselves.
+- Skill levels are spreads of aim, speed and tip position. They were set so that success rates look sensible against the measured margins of error.
+- The coach plays each option many times with your skill level. A made ball is worth half a point plus up to another half for the position it leaves; misses count by what they leave your opponent.
+- Lessons and drills are data. The engine finds the exact aim for each demonstration, and a test proves that every shot can be made with default settings.
+- Unaided attempts hide all guides and show the correct line afterwards.
+
+**Interface**
+
+- A mouse or touch press gives keyboard focus back to the table, so Space always shoots. Keyboard users keep normal focus.
+- A new version waits for you to press Reload. It never interrupts a rack.

@@ -281,8 +281,8 @@ describe('follow, draw and english', () => {
         last = b[0]!.x;
       },
     });
-    expect(dist / T.L).toBeGreaterThan(3.9);
-    expect(dist / T.L).toBeLessThan(4.6);
+    expect(dist / T.L).toBeGreaterThanOrEqual(4);
+    expect(dist / T.L).toBeLessThanOrEqual(4.5);
   });
 });
 

@@ -396,6 +396,16 @@ export function SettingsPanel() {
             Clear all data
           </button>
         )}
+        <p className="mt-4 text-[13px]">
+          <a
+            className="text-brass underline underline-offset-2"
+            href="/licences.txt"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Fonts and open-source licences
+          </a>
+        </p>
       </Section>
     </Drawer>
   );
