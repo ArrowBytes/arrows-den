@@ -117,9 +117,10 @@ export function App() {
   return (
     <main className="h-full w-full">
       <div ref={host} className="absolute inset-0" />
-      <div className="relative h-full w-full">
+      {/* Covers the table, so it must let presses through; each control turns them back on for itself. */}
+      <div className="pointer-events-none relative h-full w-full">
         {fail !== 'none' && (
-          <div className="absolute inset-0 z-40 grid place-items-center bg-ink/95 p-6 text-center">
+          <div className="pointer-events-auto absolute inset-0 z-40 grid place-items-center bg-ink/95 p-6 text-center">
             <div className="max-w-md">
               <h2 className="font-serif text-2xl">
                 {fail === 'lost' ? 'The graphics stopped for a moment' : 'This browser cannot draw the table'}

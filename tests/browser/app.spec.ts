@@ -300,3 +300,71 @@ test('8-ball for two plays a legal turn', async ({ table: p }) => {
   await settled(p, 1);
   expect((await probe(p)).balls.length).toBeGreaterThan(8);
 });
+
+/** Where a spot on the table is drawn on the screen. */
+const screenAt = (p: Page, x: number, y: number): Promise<{ x: number; y: number }> =>
+  p.evaluate(
+    ([x, y]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const cam = (window as any).__llb.scene.rig.camera;
+      const v = cam.position.clone().set(x, 0.028575, -y!).project(cam);
+      return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight };
+    },
+    [x, y],
+  );
+/** A real press, drag and release: by finger where the project has a touch screen, otherwise by mouse. */
+const drag = async (
+  p: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  finger: boolean,
+): Promise<void> => {
+  const steps = 8;
+  const at = (i: number): { x: number; y: number } => ({
+    x: from.x + ((to.x - from.x) * i) / steps,
+    y: from.y + ((to.y - from.y) * i) / steps,
+  });
+  if (finger) {
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(0)] });
+    for (let i = 1; i <= steps; i++)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(i)] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    return;
+  }
+  await p.mouse.move(from.x, from.y);
+  await p.mouse.down();
+  for (let i = 1; i <= steps; i++) await p.mouse.move(at(i).x, at(i).y);
+  await p.mouse.up();
+};
+
+test('dragging across the table turns the aim, both ways @webkit', async ({ table: p, isMobile }) => {
+  await p.waitForTimeout(800); // the opening camera move
+  const { width, height } = p.viewportSize()!;
+  const from = { x: width * 0.1, y: height * 0.52 };
+  const right = { x: from.x + 60, y: from.y };
+  const a0 = (await probe(p)).aim;
+  await drag(p, from, right, isMobile);
+  const a1 = (await probe(p)).aim;
+  expect(a1).toBeLessThan(a0 - 0.03);
+  await drag(p, right, from, isMobile);
+  expect((await probe(p)).aim).toBeCloseTo(a0, 6);
+});
+
+test('dragging the cue ball places it, and clicking the cloth aims there @webkit', async ({
+  table: p,
+  isMobile,
+}) => {
+  await p.keyboard.press('4'); // overhead
+  await p.waitForTimeout(1500);
+  const cue = (await probe(p)).balls.find((b) => b.id === 0)!;
+  await drag(p, await screenAt(p, cue.x, cue.y), await screenAt(p, cue.x - 0.1, cue.y + 0.2), isMobile);
+  const s = await probe(p);
+  const moved = s.balls.find((b) => b.id === 0)!;
+  expect(moved.x).toBeCloseTo(cue.x - 0.1, 1);
+  expect(moved.y).toBeCloseTo(cue.y + 0.2, 1);
+  const goal = { x: 0, y: -0.3 };
+  const spot = await screenAt(p, goal.x, goal.y);
+  await (isMobile ? p.touchscreen.tap(spot.x, spot.y) : p.mouse.click(spot.x, spot.y));
+  expect((await probe(p)).aim).toBeCloseTo(Math.atan2(goal.y - moved.y, goal.x - moved.x), 1);
+});
