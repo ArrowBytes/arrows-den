@@ -1,6 +1,11 @@
 import type { SimEvent } from '../physics';
 import { makeRng } from '../physics/rng';
 import { useSettings } from '../state/settings';
+import { loudness, renderHit, renderRoom, TOP, type Hit } from './synth';
+
+const LEVELS = 7;
+const TAKES = 3;
+const VOICES = 18;
 
 /** Procedural sound. Every effect is synthesised, scaled by impact speed. Starts only after a user gesture. */
 class Sound {
@@ -9,7 +14,7 @@ class Sound {
   private room!: GainNode;
   private noise!: AudioBuffer;
   private ambient: AudioScheduledSourceNode[] = [];
-  private last = 0;
+  private readonly takes = new Map<string, AudioBuffer>();
 
   unlock(): void {
     if (this.ctx) {
@@ -19,11 +24,27 @@ class Sound {
     if (typeof AudioContext === 'undefined') return;
     const ctx = new AudioContext();
     this.ctx = ctx;
+    // Let the front of each hit through and only hold back pile-ups; the soft clip catches what is left.
     const out = ctx.createDynamicsCompressor();
-    out.connect(ctx.destination);
+    out.threshold.value = -9;
+    out.ratio.value = 4;
+    out.attack.value = 0.004;
+    out.release.value = 0.09;
+    const clip = ctx.createWaveShaper();
+    clip.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(1.25 * (i / 512 - 1)) / 1.02);
+    out.connect(clip).connect(ctx.destination);
     this.fx = ctx.createGain();
     this.room = ctx.createGain();
     this.fx.connect(out);
+    const walls = ctx.createConvolver();
+    walls.normalize = false;
+    const ir = ctx.createBuffer(2, Math.ceil(ctx.sampleRate * 0.55), ctx.sampleRate);
+    ir.copyToChannel(renderRoom(ctx.sampleRate, 5), 0);
+    ir.copyToChannel(renderRoom(ctx.sampleRate, 6), 1);
+    walls.buffer = ir;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.22;
+    this.fx.connect(walls).connect(wet).connect(out);
     this.room.connect(out);
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -44,94 +65,62 @@ class Sound {
     }
   }
 
-  private burst(
-    freq: number,
-    q: number,
-    dur: number,
-    gain: number,
-    type: BiquadFilterType = 'bandpass',
-  ): void {
+  /** A ready-made take near this speed; rendered once, then reused. */
+  private take(hit: Hit, speed: number): AudioBuffer {
     const c = this.ctx!;
-    const t = c.currentTime;
-    const s = c.createBufferSource();
-    s.buffer = this.noise;
-    const f = c.createBiquadFilter();
-    f.type = type;
-    f.frequency.value = freq;
-    f.Q.value = q;
-    const g = c.createGain();
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
-    s.connect(f).connect(g).connect(this.fx);
-    s.start(t, (freq * 0.0137) % 0.5, dur);
+    const level = Math.max(1, Math.round(Math.min(1, speed / TOP[hit]) ** 0.5 * LEVELS));
+    const n = Math.floor(Math.random() * TAKES);
+    const key = `${hit}${level}/${n}`;
+    let b = this.takes.get(key);
+    if (!b) {
+      const d = renderHit(hit, TOP[hit] * (level / LEVELS) ** 2, c.sampleRate, 1 + level * 17 + n * 101);
+      b = c.createBuffer(1, d.length, c.sampleRate);
+      b.copyToChannel(d, 0);
+      this.takes.set(key, b);
+    }
+    return b;
   }
 
-  private tone(freq: number, dur: number, gain: number, drop = 1): void {
-    const c = this.ctx!;
-    const t = c.currentTime;
-    const o = c.createOscillator();
-    o.frequency.setValueAtTime(freq, t);
-    if (drop !== 1) o.frequency.exponentialRampToValueAtTime(freq * drop, t + dur);
+  private play(hit: Hit, speed: number, delay = 0, level = 1): void {
+    const c = this.ctx;
+    if (!c || c.state === 'closed') return;
+    const s = c.createBufferSource();
+    s.buffer = this.take(hit, speed);
+    s.playbackRate.value = 0.98 + Math.random() * 0.04;
     const g = c.createGain();
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
-    o.connect(g).connect(this.fx);
-    o.start(t);
-    o.stop(t + dur);
+    g.gain.value = loudness(hit, speed) * level;
+    s.connect(g).connect(this.fx);
+    s.start(c.currentTime + delay);
   }
 
   strike(speed: number, miscue: boolean): void {
-    if (!this.ctx) return;
-    const v = Math.min(1, speed / 9);
-    if (miscue) {
-      this.burst(2600, 3, 0.09, 0.5);
-      this.tone(1500, 0.07, 0.15, 0.6);
-      return;
-    }
-    this.burst(900 + 900 * v, 1.4, 0.035 + 0.02 * v, 0.25 + 0.6 * v);
-    this.tone(230 + 90 * v, 0.06, 0.18 + 0.3 * v, 0.6);
+    this.play(miscue ? 'miscue' : 'tip', speed);
   }
 
-  event(e: SimEvent): void {
-    if (!this.ctx) return;
-    const now = performance.now();
-    switch (e.type) {
-      case 'ball': {
-        if (e.speed < 0.02) return;
-        // A break fires dozens of contacts at once; a short gate keeps it from clipping.
-        if (now - this.last < 6) return;
-        this.last = now;
-        const v = Math.min(1, e.speed / 6);
-        this.tone(2300 + 700 * v, 0.03 + 0.02 * v, 0.06 + 0.34 * v ** 0.8, 0.92);
-        this.tone(4700 + 900 * v, 0.018, 0.03 + 0.2 * v);
-        this.burst(3800, 0.9, 0.012, 0.08 + 0.4 * v);
-        return;
+  /**
+   * Everything that happened in one drawn frame, `t0` being where the frame began. Each hit is placed at its own
+   * moment, so a break crackles instead of landing as one click.
+   */
+  events(list: readonly SimEvent[], t0: number, rate: number): void {
+    const hits = list.flatMap((e): { hit: Hit; speed: number; t: number }[] => {
+      switch (e.type) {
+        case 'ball':
+        case 'cushion':
+          return e.speed < 0.02 ? [] : [{ hit: e.type, speed: e.speed, t: e.t }];
+        case 'pocket':
+        case 'land':
+          return [{ hit: e.type, speed: e.speed, t: e.t }];
+        case 'off':
+          return [{ hit: 'floor', speed: 2, t: e.t }];
+        default:
+          return [];
       }
-      case 'cushion': {
-        const v = Math.min(1, e.speed / 5);
-        if (v < 0.01) return;
-        this.burst(170 + 160 * v, 0.9, 0.09 + 0.06 * v, 0.2 + 0.7 * v, 'lowpass');
-        this.tone(95 + 30 * v, 0.1, 0.1 + 0.3 * v, 0.7);
-        return;
-      }
-      case 'pocket': {
-        const v = Math.min(1, e.speed / 4);
-        this.tone(120, 0.16, 0.3 + 0.3 * v, 0.55);
-        this.burst(420, 0.8, 0.13, 0.25 + 0.4 * v, 'lowpass');
-        return;
-      }
-      case 'land': {
-        const v = Math.min(1, e.speed / 2.5);
-        this.tone(150, 0.07, 0.15 + 0.5 * v, 0.6);
-        this.burst(500, 0.8, 0.05, 0.15 + 0.4 * v, 'lowpass');
-        return;
-      }
-      case 'off':
-        this.tone(200, 0.12, 0.4, 0.5);
-        this.burst(900, 1, 0.1, 0.3);
-        return;
-      default:
-    }
+    });
+    hits.sort((a, b) => loudness(b.hit, b.speed) - loudness(a.hit, a.speed));
+    const loud = hits.slice(0, VOICES);
+    // Many hits in one frame share the headroom.
+    const level = Math.max(1, loud.length / 3) ** -0.35;
+    for (const h of loud) this.play(h.hit, h.speed, Math.max(0, h.t - t0) / rate, level);
   }
 
   /** Low room tone, a slow hum from the lamp and a hint of ice machine. */

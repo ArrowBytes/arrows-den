@@ -61,8 +61,9 @@ export const useTraining = create<Training>(() => OFF);
 const get = useTraining.getState;
 const set = useTraining.setState;
 
-export const lessonOf = (q = get()) => LESSONS.find((l) => l.id === q.id);
-export const drillOf = (q = get()) => DRILLS.find((d) => d.id === q.id);
+// Some lessons and drills share an id, so the kind decides.
+export const lessonOf = (q = get()) => (q.kind === 'lesson' ? LESSONS.find((l) => l.id === q.id) : undefined);
+export const drillOf = (q = get()) => (q.kind === 'drill' ? DRILLS.find((d) => d.id === q.id) : undefined);
 
 export function currentItem(q = get()): Setup | Question | null {
   if (q.kind === 'drill') return drillOf(q)?.levels[q.level]?.setups[q.i] ?? null;
@@ -192,6 +193,7 @@ export function goStage(stage: Stage): void {
 export async function showDemo(): Promise<void> {
   const s = setupNow();
   if (!s || get().solving || useSession.getState().phase !== 'aim') return;
+  clearTimeout(moving);
   set({ solving: true });
   try {
     const k = await solve(s);
@@ -295,8 +297,29 @@ function onShot(r: ShotRecord): boolean {
     useSession.setState({
       hold: q.stage === 'guided' ? 'Press Continue or Try again.' : 'Press Next for the next one.',
     });
+    const { pot } = s.goal;
+    const potted =
+      pot &&
+      !r.facts.scratch &&
+      r.facts.pocketed.some((b) => b.ball === pot.ball && (pot.pocket ?? b.pocket) === b.pocket);
+    if (q.stage === 'drill' && (v.pass || potted)) moveOn(v);
   }
   return false;
+}
+
+/** How long the result stays up before a drill moves on: a clean shot, and a pot that missed its other target. */
+export const MOVE_ON = { pass: 1000, pot: 2400 };
+let moving = 0;
+/** After a pot the drill carries on by itself. Anything the player does in the meantime calls it off. */
+function moveOn(v: Verdict): void {
+  clearTimeout(moving);
+  moving = window.setTimeout(
+    () => {
+      const s = useSession.getState();
+      if (get().verdict === v && get().stage === 'drill' && s.phase === 'aim' && s.panel === 'none') next();
+    },
+    v.pass ? MOVE_ON.pass : MOVE_ON.pot,
+  );
 }
 
 let active = false;
@@ -308,6 +331,7 @@ function begin(): void {
 function stop(): void {
   if (!active) return;
   active = false;
+  clearTimeout(moving);
   setShotHook(null);
   useAidOverride.setState({ value: null });
   useSession.setState({ training: false, hold: null, asked: null, idealAim: null });

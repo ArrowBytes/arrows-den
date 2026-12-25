@@ -627,10 +627,9 @@ export class PoolScene {
     const steps = live.skip ? 1 : Math.max(1, Math.ceil((t - q.t) / 0.008));
     for (let k = 1; k <= steps; k++)
       this.balls.play(q.result, q.t + ((t - q.t) * k) / steps, (t - q.t) / steps);
-    while (q.next < q.result.events.length && q.result.events[q.next]!.t <= t) {
-      if (!live.skip) sound.event(q.result.events[q.next]!);
-      q.next++;
-    }
+    const first = q.next;
+    while (q.next < q.result.events.length && q.result.events[q.next]!.t <= t) q.next++;
+    if (!live.skip && q.next > first) sound.events(q.result.events.slice(first, q.next), q.t, rate);
     q.t = t;
     if (t >= q.result.duration) {
       this.play = null;

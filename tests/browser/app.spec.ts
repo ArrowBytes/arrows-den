@@ -368,3 +368,95 @@ test('dragging the cue ball places it, and clicking the cloth aims there @webkit
   await (isMobile ? p.touchscreen.tap(spot.x, spot.y) : p.mouse.click(spot.x, spot.y));
   expect((await probe(p)).aim).toBeCloseTo(Math.atan2(goal.y - moved.y, goal.x - moved.x), 1);
 });
+
+/** Aim the cue ball straight at the only object ball, turned by `off` radians, then play it out. */
+const straightAt = async (p: Page, shots: number, off = 0, b = 0, speed = 2.4): Promise<void> => {
+  await p.evaluate(
+    ([off, b, speed]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { session, actions } = (window as any).__llb;
+      const balls: { id: number; x: number; y: number }[] = session.getState().balls;
+      const c = balls.find((o) => o.id === 0)!;
+      const o = balls.find((o) => o.id !== 0)!;
+      actions.setInput({ aim: Math.atan2(o.y - c.y, o.x - c.x) + off!, b, speed });
+    },
+    [off, b, speed],
+  );
+  await p.keyboard.press('Space');
+  await settled(p, shots);
+};
+
+test('a drill moves on by itself after a pot, and waits after a miss @webkit', async ({ table: p }) => {
+  await menu(p, 'Drills');
+  const drill = p.locator('li, section, div').filter({ hasText: 'Straight-in' });
+  await drill
+    .getByRole('button', { name: /^Short/ })
+    .first()
+    .click();
+  const at = (n: number, of = 10) => p.getByText(new RegExp(`^${n} of ${of}\\.`)).locator('visible=true');
+  await expect(at(1)).toBeVisible();
+  const { shots } = await probe(p);
+  await straightAt(p, shots + 1);
+  await expect(at(2)).toBeVisible({ timeout: 2500 });
+  await expect(p.getByText('Score 1 of 10').locator('visible=true')).toBeVisible();
+  expect((await probe(p)).balls).toHaveLength(2);
+  // A miss stays up with its explanation until the player is ready.
+  await straightAt(p, (await probe(p)).shots + 1, 0.3);
+  await p.waitForTimeout(3200);
+  await expect(at(2)).toBeVisible();
+  await p.getByRole('button', { name: 'Next' }).locator('visible=true').click();
+  await expect(at(3)).toBeVisible();
+  // Straight on with the next shot, then leaving at once must not bring the drill back.
+  await straightAt(p, (await probe(p)).shots + 1);
+  await p.getByRole('button', { name: 'Leave this drill' }).locator('visible=true').click();
+  await p.waitForTimeout(1500);
+  await expect(p.getByText('Straight-in')).toHaveCount(0);
+});
+
+test('a drill also moves on when the pot drops but the cue ball runs off', async ({ table: p }) => {
+  await menu(p, 'Drills');
+  await p
+    .getByRole('button', { name: /^Wide targets/ })
+    .first()
+    .click();
+  await straightAt(p, (await probe(p)).shots + 1, 0, -0.4, 4.5);
+  await expect(p.getByText('1 of 9. Score 0 of 9.').locator('visible=true')).toBeVisible();
+  await expect(p.getByText(/^Pot made, but/).locator('visible=true')).toBeVisible();
+  await expect(p.getByText(/^2 of 9\. Score 0/).locator('visible=true')).toBeVisible({ timeout: 4000 });
+});
+
+test('a shot makes real sound that does not distort', async ({ page: p }) => {
+  await p.addInitScript(() => {
+    const heard = { peak: 0, starts: 0 };
+    Object.assign(window, { heard });
+    const connect = AudioNode.prototype.connect as (this: AudioNode, ...a: unknown[]) => AudioNode;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...a) {
+      heard.starts++;
+      return start.apply(this, a);
+    };
+    AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode, ...a: number[]) {
+      if (to instanceof AudioDestinationNode) {
+        const tap = new AnalyserNode(this.context, { fftSize: 4096 });
+        connect.call(this, tap);
+        const d = new Float32Array(tap.fftSize);
+        setInterval(() => {
+          tap.getFloatTimeDomainData(d);
+          for (const x of d) heard.peak = Math.max(heard.peak, Math.abs(x));
+        }, 30);
+      }
+      return connect.call(this, to, ...a);
+    } as typeof connect;
+  });
+  await p.goto('/?test');
+  await p.waitForFunction(() => '__llb' in window);
+  await p.getByRole('button', { name: 'Shoot' }).click();
+  await p.waitForTimeout(3500);
+  const heard = await p.evaluate(
+    () => (window as unknown as { heard: { peak: number; starts: number } }).heard,
+  );
+  test.info().annotations.push({ type: 'sound', description: JSON.stringify(heard) });
+  expect(heard.starts).toBeGreaterThan(20);
+  expect(heard.peak).toBeGreaterThan(0.2);
+  expect(heard.peak).toBeLessThan(1);
+});
