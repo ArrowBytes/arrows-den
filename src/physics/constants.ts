@@ -147,7 +147,7 @@ export const POCKET_SHAPE = Object.freeze({
 });
 
 /** Rail width beyond the nose, cushion included. WPA 6: 4-7.5 in. */
-export const RAIL_WIDTH = 0.14;
+export const RAIL_WIDTH = 0.165;
 /** Diamond centres sit 3 11/16 in behind the nose. WPA 6. */
 export const DIAMOND_SETBACK = 0.0936625;
 
