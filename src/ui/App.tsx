@@ -5,6 +5,8 @@ import { decodeLayout } from '../state/layouts';
 import { refreshAssist, startAssist, useAssist } from '../state/assist';
 import * as actions from '../state/session';
 import { newRack, setLayout, useSession } from '../state/session';
+import { coachMe, startCoach, useCoach } from '../state/coach';
+import { CoachCard } from './Coach';
 import { AnalysisCard, DiamondCard, PathCard } from './Assist';
 import { useSettings, world } from '../state/settings';
 import { Hint, Messages, Readout, Status, Toolbar, TopBar } from './Hud';
@@ -24,7 +26,8 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const [fail, setFail] = useState<'none' | 'webgl' | 'lost'>('none');
   const panel = useSession((s) => s.panel);
-  const coach = useCallback(() => {}, []);
+  const coaching = useCoach((s) => s.status !== 'off');
+  const coach = useCallback(() => void coachMe(), []);
   useKeys(coach);
   useEffect(() => {
     if (!useSession.getState().balls.length && !openShared()) newRack('nine');
@@ -38,6 +41,10 @@ export function App() {
       sc.onPreview = refreshAssist;
       offs.push(
         startAssist(),
+        startCoach(),
+        useCoach.subscribe((c, o) => {
+          if (c.zones !== o.zones) sc.setZones(c.zones);
+        }),
         useAssist.subscribe((a, o) => {
           if (a.landing === o.landing && a.system === o.system && a.reveal === o.reveal) return;
           sc.extras = {
@@ -55,6 +62,7 @@ export function App() {
           actions,
           settings: useSettings,
           assist: useAssist,
+          coach: useCoach,
         };
     } catch (e) {
       console.error(e);
@@ -91,17 +99,23 @@ export function App() {
       )}
       <TopBar onCoach={coach} />
       <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2">
-        <Status />
-        <Messages />
-        <Hint />
-        <div className="sm:hidden">
-          <Readout />
+        <div className={coaching ? 'max-sm:hidden' : 'contents'}>
+          <Status />
         </div>
-        <div className="sm:hidden">
+        <Messages />
+        {!coaching && <Hint />}
+        {!coaching && (
+          <div className="sm:hidden">
+            <Readout />
+          </div>
+        )}
+        <div className="w-full sm:hidden">
+          <CoachCard />
           <AnalysisCard />
         </div>
       </div>
       <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 max-sm:hidden short:top-12 short:left-2">
+        <CoachCard />
         <AnalysisCard />
         <DiamondCard />
       </div>

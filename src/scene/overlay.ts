@@ -27,6 +27,7 @@ export const GUIDE = {
   ideal: { color: '#ffe28a', width: 3.2, dash: [0.02, 0.01] },
   actual: { color: '#ff8b6b', width: 2.6, dash: [0.006, 0.01] },
   diamond: { color: '#f6efe0', width: 2.2, dash: [0.05, 0.025] },
+  zone: { color: '#3fd0a0', width: 3, dash: null },
 } as const;
 export type GuideKey = keyof typeof GUIDE;
 
@@ -71,6 +72,16 @@ export interface OverlayInput {
   reveal: { start: readonly BallPos[]; shot: Shot; ideal: number | null } | null;
   diamonds: { points: [number, number][]; label: string }[];
   arc: boolean;
+  /** Targets to stop in or place on: circles or rectangles on the cloth. */
+  zones: Zone[];
+}
+export interface Zone {
+  x: number;
+  y: number;
+  /** Circle radius, or half-width and half-height for a rectangle. */
+  r?: number;
+  w?: number;
+  h?: number;
 }
 
 const crowdedShot = (q: Preview): boolean => {
@@ -179,6 +190,25 @@ export class Overlay {
     l.visible = true;
   }
 
+  private outline(z: Zone): void {
+    const pts: P3[] = [];
+    if (z.r !== undefined)
+      for (let i = 0; i <= 48; i++) {
+        const a = (i * Math.PI) / 24;
+        pts.push([z.x + z.r * Math.cos(a), z.y + z.r * Math.sin(a), LIFT]);
+      }
+    else
+      for (const [i, j] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+        [-1, -1],
+      ] as const)
+        pts.push([z.x + i * (z.w ?? 0.1), z.y + j * (z.h ?? 0.1), LIFT]);
+    this.line('zone', pts);
+  }
+
   /** Extend a direction from a point to the cushion line. */
   private toRail(x: number, y: number, dir: number, max = 9): P3 {
     const c = Math.cos(dir);
@@ -194,6 +224,7 @@ export class Overlay {
   update(o: OverlayInput): void {
     this.clear();
     const { preview: q, cue, shot, aids, balls } = o;
+    for (const z of o.zones) this.outline(z);
     if (!cue) return;
     if (o.reveal) {
       const { start, shot: played, ideal } = o.reveal;

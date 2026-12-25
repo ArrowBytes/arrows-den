@@ -3,6 +3,7 @@ import { SYSTEM_NAMES, type SystemKind } from '../coach/diamonds';
 import { curveAmount, describeFlight, type Flight } from '../coach/flight';
 import { DEFAULT_PARAMS } from '../physics';
 import { systemTarget, useAssist } from '../state/assist';
+import { useCoach } from '../state/coach';
 import { retry, setInput, targets, useSession } from '../state/session';
 import { useSettings, world } from '../state/settings';
 import { IconClose } from './icons';
@@ -169,7 +170,8 @@ export function AnalysisCard() {
   const reveal = useAssist((s) => s.reveal);
   const phase = useSession((s) => s.phase);
   const can = useSession((s) => s.canUndo);
-  if (!a || phase !== 'aim') return null;
+  const coaching = useCoach((s) => s.status !== 'off');
+  if (!a || phase !== 'aim' || coaching) return null;
   return (
     <section
       aria-label="Shot review"

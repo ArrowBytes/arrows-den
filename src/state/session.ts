@@ -92,6 +92,8 @@ export interface Session {
   replaySpeed: number;
   /** Numbers for the read-outs, refreshed at a modest rate from the scene. */
   readout: Preview | null;
+  /** A demonstration is playing: the table returns to how it was afterwards. */
+  demo: boolean;
   /** Retry shows the ideal line on top of the player's own. */
   idealAim: number | null;
 }
@@ -125,6 +127,7 @@ export const useSession = create<Session>(() => ({
   replaySpeed: 1,
   readout: null,
   idealAim: null,
+  demo: false,
 }));
 const get = useSession.getState;
 const set = useSession.setState;
@@ -385,11 +388,67 @@ export function shoot(speed?: number): boolean {
   return true;
 }
 
+let beforeDemo: (Snapshot & { last: ShotRecord | null; idealAim: number | null; done?: () => void }) | null =
+  null;
+
+/** Play a shot for the player to watch. Nothing is scored and the table is put back afterwards. */
+export function demonstrate(
+  input: ShotInput,
+  balls: readonly BallPos[] = get().balls,
+  done?: () => void,
+): void {
+  const s = get();
+  if (s.phase !== 'aim') return;
+  const { p, table } = world();
+  beforeDemo = {
+    balls: s.balls,
+    input: s.input,
+    mode: s.mode,
+    game: s.game,
+    placing: s.placing,
+    last: s.last,
+    idealAim: s.idealAim,
+    done,
+  };
+  const start = [...balls];
+  set({ balls: start });
+  const shot = currentShot({ ...s, input, elevation: withElevation(start, input) });
+  const result = simulate(start, shot, table, p, { record: true });
+  const facts = extractFacts(start, result, table, p);
+  set({
+    phase: 'run',
+    demo: true,
+    message: null,
+    last: { start, input, shot, result, facts, mode: s.mode, game: s.game, foul: null, target: null },
+  });
+}
+
+function endDemo(): void {
+  const q = beforeDemo!;
+  beforeDemo = null;
+  set({
+    phase: 'aim',
+    demo: false,
+    balls: q.balls,
+    input: q.input,
+    last: q.last,
+    idealAim: q.idealAim,
+    placing: q.placing,
+    elevation: withElevation(q.balls, q.input),
+    readout: null,
+  });
+  q.done?.();
+}
+
 /** Called by the scene when playback of a live shot reaches the end. */
 export function finishShot(): void {
   const s = get();
   const rec = s.last;
   if (s.phase !== 'run' || !rec) return;
+  if (s.demo) {
+    endDemo();
+    return;
+  }
   const { p, table } = world();
   const { facts } = rec;
   let balls: BallPos[] = rec.result.balls.filter((b) => b.s === 0).map((b) => ({ id: b.id, x: b.x, y: b.y }));

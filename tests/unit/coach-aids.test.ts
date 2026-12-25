@@ -4,7 +4,7 @@ import { ghostAim, solveAim, potted, pocketTarget } from '../../src/coach/aim';
 import { cornerFive, diamondAt, mirrorPath, runSystem } from '../../src/coach/diamonds';
 import { curveAmount, describeFlight } from '../../src/coach/flight';
 import { positionQuality, quickPot } from '../../src/coach/position';
-import { landingArea } from '../../src/coach/skill';
+import { landingArea, withError } from '../../src/coach/skill';
 import { makeRng, simulate } from '../../src/physics';
 import { P, T, rad, shot } from '../helpers';
 
@@ -172,6 +172,27 @@ describe('position estimate', () => {
     expect(hard).toBeLessThan(easy);
     const q = positionQuality([cue(0.6, 0.1), { id: 1, x: 0.9, y: 0.35 }], [1], T, P, 'intermediate');
     expect(q).toMatchObject({ ball: 1, pocket: 5 });
+  });
+  it('stays close to pot rates measured on the engine', () => {
+    const g = pocketTarget(T.pockets[5]!);
+    const ob = { id: 1, x: 0.7, y: 0.1 };
+    const line = Math.atan2(g.y - ob.y, g.x - ob.x);
+    for (const skill of ['beginner', 'intermediate', 'pro'] as const)
+      for (const cut of [0, 30])
+        for (const d of [0.3, 1]) {
+          const h = line - rad(cut);
+          const c = cue(
+            ob.x - Math.cos(line) * 2 * P.R - Math.cos(h) * d,
+            ob.y - Math.sin(line) * 2 * P.R - Math.sin(h) * d,
+          );
+          const s = shot({ ball: 1.8 });
+          const n = { ...s, aim: solveAim([c, ob], s, 1, g.x, g.y, T, P)!.aim };
+          const rng = makeRng(5);
+          let k = 0;
+          for (let i = 0; i < 300; i++)
+            if (potted(simulate([c, ob], withError(n, skill, rng), T, P), 1, 5)) k++;
+          expect(Math.abs(k / 300 - quickPot(c, ob, 5, T, P, skill))).toBeLessThan(0.17);
+        }
   });
   it('landing area grows with weaker skill', () => {
     const balls = [cue(-0.6, 0)];

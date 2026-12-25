@@ -89,6 +89,7 @@ export class PoolScene {
     diamonds: [],
     reveal: null,
   };
+  private zones: OverlayInput['zones'] = [];
   onPreview: ((s: Session, q: Preview | null) => void) | null = null;
 
   constructor(
@@ -599,7 +600,7 @@ export class PoolScene {
     const cue = cueBall(s.balls);
     if (!cue || s.game?.phase === 'over') {
       this.preview = null;
-      this.overlay.clear();
+      this.drawOverlay(s, null);
       this.dirty = true;
       return;
     }
@@ -610,6 +611,11 @@ export class PoolScene {
     this.readoutPending = true;
     if (now - this.readoutAt > 90) this.publish(now);
     this.dirty = true;
+  }
+
+  setZones(z: OverlayInput['zones']): void {
+    this.zones = z;
+    this.redraw();
   }
 
   redraw(): void {
@@ -631,6 +637,7 @@ export class PoolScene {
       diamonds: aids.diamonds ? this.extras.diamonds : [],
       ideal: s.idealAim,
       reveal: this.extras.reveal,
+      zones: this.zones,
       arc: s.input.elevation > 0.15 && preset !== 'none' && preset !== 'reveal',
     });
   }

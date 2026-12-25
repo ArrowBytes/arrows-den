@@ -37,7 +37,10 @@ export function quickPot(
   if (room <= 0) return 0;
   const tolerance = room / Math.max(dOb, 0.04);
   const slope = dCb / (2 * p.R * Math.cos(cut));
-  const sigma = toRad(SKILLS[skill].aim) * slope + toRad(0.35);
+  // Tip error matters twice: squirt turns the cue ball (about 4 degrees per ball radius) and spin throws the object
+  // ball (about 33 degrees per radius near centre). Both constants are fitted to the engine.
+  const { aim, tip } = SKILLS[skill];
+  const sigma = toRad(Math.hypot(slope * Math.hypot(aim, 4 * tip), 33 * tip, 0.2));
   return erf(tolerance / (Math.SQRT2 * sigma));
 }
 

@@ -8,12 +8,16 @@ import {
   type Table,
 } from '../physics';
 
-/** One-sigma execution error: aim in degrees, relative speed, tip placement in ball radii. */
+/**
+ * One-sigma execution error: aim in degrees, relative speed, tip placement in ball radii. Set so that a straight
+ * shot with the cue ball 1 m and the pocket 0.7 m from the object ball, which forgives about 0.18 degrees either
+ * way here, goes in roughly 35, 65, 85 and 98 per cent of the time.
+ */
 export const SKILLS = {
-  beginner: { label: 'Beginner', aim: 0.9, speed: 0.16, tip: 0.09 },
-  intermediate: { label: 'Intermediate', aim: 0.45, speed: 0.1, tip: 0.055 },
-  advanced: { label: 'Advanced', aim: 0.22, speed: 0.06, tip: 0.03 },
-  pro: { label: 'Professional', aim: 0.1, speed: 0.035, tip: 0.018 },
+  beginner: { label: 'Beginner', aim: 0.32, speed: 0.16, tip: 0.05 },
+  intermediate: { label: 'Intermediate', aim: 0.16, speed: 0.1, tip: 0.026 },
+  advanced: { label: 'Advanced', aim: 0.1, speed: 0.06, tip: 0.016 },
+  pro: { label: 'Professional', aim: 0.06, speed: 0.035, tip: 0.01 },
 } as const;
 export type Skill = keyof typeof SKILLS;
 
