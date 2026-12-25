@@ -67,8 +67,8 @@ export interface OverlayInput {
   margin: { left: number; right: number } | null;
   landing: { x: number; y: number; rx: number; ry: number; rot: number } | null;
   ideal: number | null;
-  /** Post-shot comparison: the path actually played. */
-  actual: Preview | null;
+  /** Post-shot comparison from the layout the shot started from. */
+  reveal: { start: readonly BallPos[]; shot: Shot; ideal: number | null } | null;
   diamonds: { points: [number, number][]; label: string }[];
   arc: boolean;
 }
@@ -195,8 +195,13 @@ export class Overlay {
     this.clear();
     const { preview: q, cue, shot, aids, balls } = o;
     if (!cue) return;
-    if (o.actual) this.drawActual(o.actual);
-    if (o.ideal !== null) this.drawIdeal(balls, shot, o.ideal);
+    if (o.reveal) {
+      const { start, shot: played, ideal } = o.reveal;
+      if (ideal !== null) this.drawPlayed('ideal', start, { ...played, aim: ideal });
+      this.drawPlayed('actual', start, played);
+      return;
+    }
+    if (o.ideal !== null) this.drawPlayed('ideal', balls, { ...shot, aim: o.ideal });
     for (const d of o.diamonds)
       this.line(
         'diamond',
@@ -320,21 +325,18 @@ export class Overlay {
     this.cone.visible = pos.length > 0;
   }
 
-  private drawIdeal(balls: readonly BallPos[], shot: Shot, aim: number): void {
-    const r = simulate(balls, { ...shot, aim, miscueRoll: undefined }, this.table, this.p, { record: true });
+  /** Cue ball to contact, the ghost ball, and the object ball's path, for one complete shot. */
+  private drawPlayed(key: 'ideal' | 'actual', balls: readonly BallPos[], shot: Shot): void {
+    const r = simulate(balls, { ...shot, miscueRoll: undefined }, this.table, this.p, { record: true });
     const hit = r.events.find((e) => e.type === 'ball');
-    this.line('ideal', samplePath(r.paths.get(0) ?? [], this.p, 0, hit?.t ?? r.duration));
-    if (hit?.type === 'ball') {
-      const cueFirst = hit.a === 0;
+    this.line(key, samplePath(r.paths.get(0) ?? [], this.p, 0, hit?.t ?? r.duration));
+    if (hit?.type !== 'ball') return;
+    const cueFirst = hit.a === 0;
+    if (key === 'ideal') {
       this.idealGhost.visible = true;
       this.idealGhost.position.set(cueFirst ? hit.ax : hit.bx, cueFirst ? hit.ay : hit.by, this.p.R);
-      this.line('ideal', samplePath(r.paths.get(cueFirst ? hit.b : hit.a) ?? [], this.p));
     }
-  }
-
-  private drawActual(q: Preview): void {
-    this.line('actual', samplePath(q.sim.paths.get(0) ?? [], this.p, 0, q.contact?.t ?? Infinity));
-    if (q.contact) this.line('actual', samplePath(q.sim.paths.get(q.contact.ball) ?? [], this.p));
+    this.line(key, samplePath(r.paths.get(cueFirst ? hit.b : hit.a) ?? [], this.p));
   }
 
   dispose(): void {

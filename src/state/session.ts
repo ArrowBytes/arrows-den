@@ -30,6 +30,8 @@ import {
   type ShotFacts,
 } from '../rules';
 import { computePreview, type Preview } from '../coach/preview';
+import { ghostAim, pathClear, pocketTarget, wrap } from '../coach/aim';
+import { quickPot } from '../coach/position';
 import { nearestLegal, sanitize } from './layouts';
 import { useSettings, world } from './settings';
 
@@ -98,6 +100,12 @@ let seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
 export const nextSeed = (): number => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0);
 
 const undoStack: Snapshot[] = [];
+/** The table as it was when this rack or layout was set up. */
+let origin: Snapshot | null = null;
+const markOrigin = (): void => {
+  const { balls, input, mode, game, placing } = get();
+  origin = { balls, input, mode, game, placing };
+};
 
 export const useSession = create<Session>(() => ({
   mode: 'nine',
@@ -248,6 +256,7 @@ export function newRack(mode: Mode = get().mode, players = useSettings.getState(
   });
   if (breakShot) aimAt(balls[0]!.x, balls[0]!.y);
   else defaultAim();
+  markOrigin();
 }
 
 /** Replace the layout in free practice (or for lessons and drills). */
@@ -268,6 +277,7 @@ export function setLayout(balls: readonly BallPos[], input: Partial<ShotInput> =
   });
   if (input.aim === undefined) defaultAim();
   else setInput({});
+  markOrigin();
 }
 
 /** Furthest toward the foot that ball in hand allows. */
@@ -328,15 +338,23 @@ function inferTarget(s: Session, q: Preview): ShotRecord['target'] {
   if (s.game?.kind === 'eight' && s.game.call && s.game.call !== 'safety') return s.game.call;
   if (!q.contact) return null;
   if (q.pocket !== null) return { ball: q.contact.ball, pocket: q.pocket };
-  const { table } = world();
-  const c = q.contact;
+  // A miss: which pocket was this aim closest to? Judged by aim, because a small aim error sends the ball far off.
+  const { table, p } = world();
+  const { skill } = useSettings.getState();
+  const cue = cueBall(s.balls)!;
+  const id = q.contact.ball;
+  const ob = s.balls.find((b) => b.id === id)!;
   let best: { pocket: number; off: number } | null = null;
   for (const k of table.pockets) {
-    const d = Math.atan2(k.my - c.oy, k.mx - c.ox) - c.objectDir;
-    const off = Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-    if (off < 0.2 && (!best || off < best.off)) best = { pocket: k.id, off };
+    const g = pocketTarget(k);
+    const h = ghostAim(cue, ob, g.x, g.y, p.R);
+    const off = Math.abs(wrap(s.input.aim - h.aim));
+    const chance = quickPot(cue, ob, k.id, table, p, skill);
+    if (off > 0.055 || chance < 0.02 || !pathClear(s.balls, ob.x, ob.y, g.x, g.y, p.R, [id])) continue;
+    const score = off + (1 - chance) * 0.02;
+    if (!best || score < best.off) best = { pocket: k.id, off: score };
   }
-  return best ? { ball: c.ball, pocket: best.pocket } : null;
+  return best ? { ball: id, pocket: best.pocket } : null;
 }
 
 export function shoot(speed?: number): boolean {
@@ -469,6 +487,14 @@ export function undo(): void {
     restore(q);
     set({ idealAim: null });
   }
+}
+
+/** Back to how this rack or layout started. */
+export function resetTable(): void {
+  if (!origin || get().phase === 'run') return;
+  undoStack.length = 0;
+  restore(origin);
+  set({ idealAim: null, last: null });
 }
 
 /** Put the last shot back exactly as it was, optionally with the ideal line shown. */

@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PoolScene } from '../scene/PoolScene';
 import { sound } from '../scene/sound';
 import { decodeLayout } from '../state/layouts';
+import { refreshAssist, startAssist, useAssist } from '../state/assist';
+import * as actions from '../state/session';
 import { newRack, setLayout, useSession } from '../state/session';
-import { world } from '../state/settings';
+import { AnalysisCard, DiamondCard, PathCard } from './Assist';
+import { useSettings, world } from '../state/settings';
 import { Hint, Messages, Readout, Status, Toolbar, TopBar } from './Hud';
 import { useKeys } from './keys';
 import { LayoutsPanel, SettingsPanel, ShortcutsPanel } from './Panels';
@@ -28,10 +31,31 @@ export function App() {
     const onHash = (): void => void openShared();
     window.addEventListener('hashchange', onHash);
     let scene: PoolScene | null = null;
+    const offs: (() => void)[] = [];
     try {
       scene = new PoolScene(host.current!, (lost) => setFail(lost ? 'lost' : 'none'));
+      const sc = scene;
+      sc.onPreview = refreshAssist;
+      offs.push(
+        startAssist(),
+        useAssist.subscribe((a, o) => {
+          if (a.landing === o.landing && a.system === o.system && a.reveal === o.reveal) return;
+          sc.extras = {
+            landing: a.landing,
+            diamonds: a.system ? [{ points: a.system.points, label: a.system.label }] : [],
+            reveal: a.reveal,
+          };
+          sc.redraw();
+        }),
+      );
       if (import.meta.env.DEV || location.search.includes('test'))
-        (window as unknown as Record<string, unknown>).__llb = { scene, session: useSession };
+        (window as unknown as Record<string, unknown>).__llb = {
+          scene,
+          session: useSession,
+          actions,
+          settings: useSettings,
+          assist: useAssist,
+        };
     } catch (e) {
       console.error(e);
       setFail('webgl');
@@ -39,6 +63,7 @@ export function App() {
     const unlock = (): void => sound.unlock();
     window.addEventListener('pointerdown', unlock);
     return () => {
+      for (const f of offs) f();
       scene?.dispose();
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('pointerdown', unlock);
@@ -72,6 +97,13 @@ export function App() {
         <div className="sm:hidden">
           <Readout />
         </div>
+        <div className="sm:hidden">
+          <AnalysisCard />
+        </div>
+      </div>
+      <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 max-sm:hidden short:top-12 short:left-2">
+        <AnalysisCard />
+        <DiamondCard />
       </div>
       <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 sm:flex-row sm:items-end sm:justify-between short:p-2">
         <div className="flex flex-wrap items-end gap-2 self-end max-sm:order-1 max-sm:w-full max-sm:justify-between sm:self-end">
@@ -80,7 +112,8 @@ export function App() {
             <Readout />
           </div>
         </div>
-        <div className="self-end max-sm:order-2 max-sm:w-full">
+        <div className="flex flex-col items-end gap-2 self-end max-sm:order-2 max-sm:w-full max-sm:items-stretch short:flex-row-reverse">
+          <PathCard />
           <ShotConsole />
         </div>
       </div>

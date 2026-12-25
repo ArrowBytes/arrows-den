@@ -44,13 +44,7 @@ export const PRESETS: Record<Exclude<AssistPreset, 'custom'>, Aids> = {
 };
 PRESETS.partial.aimLine = false;
 
-export const SKILLS = {
-  beginner: { label: 'Beginner', aim: 0.9, speed: 0.16, tip: 0.09 },
-  intermediate: { label: 'Intermediate', aim: 0.45, speed: 0.1, tip: 0.055 },
-  advanced: { label: 'Advanced', aim: 0.22, speed: 0.06, tip: 0.03 },
-  pro: { label: 'Professional', aim: 0.1, speed: 0.035, tip: 0.018 },
-} as const;
-export type Skill = keyof typeof SKILLS;
+export { SKILLS, type Skill } from '../coach/skill';
 
 const bool = z.boolean();
 const SettingsSchema = z.object({

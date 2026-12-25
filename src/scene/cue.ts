@@ -54,6 +54,21 @@ export class CueMesh {
     return g;
   }
 
+  /** See-through when a steep cue would hide the shot from behind. */
+  fade(on: boolean): void {
+    if (on === this.faded) return;
+    this.faded = on;
+    this.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!m) return;
+      m.transparent = on;
+      m.opacity = on ? 0.22 : 1;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
+    });
+  }
+  private faded = false;
+
   /** `pull` is the gap between tip and ball along the cue, metres. */
   place(x: number, y: number, shot: Shot, pull: number): void {
     for (const [k, m] of this.models) m.visible = k === shot.cue;

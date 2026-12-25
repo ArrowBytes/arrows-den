@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { fractionName, toDeg } from '../coach/aim';
-import { POCKET_KEYS } from '../physics';
+import { POCKET_NAMES } from '../coach/names';
 import { legalTargets, lowest } from '../rules';
 import { live } from '../state/live';
 import {
   decide,
   newRack,
+  resetTable,
   retry,
   setCall,
   setCamera,
@@ -18,17 +19,17 @@ import {
   type Mode,
 } from '../state/session';
 import { useSettings } from '../state/settings';
-import { BallIcon, IconGear, IconKeys, IconMenu, IconPlay, IconRack, IconRetry, IconUndo } from './icons';
-
-export const POCKET_NAMES = [
-  'near right corner',
-  'right side',
-  'far right corner',
-  'near left corner',
-  'left side',
-  'far left corner',
-];
-void POCKET_KEYS;
+import {
+  BallIcon,
+  IconGear,
+  IconKeys,
+  IconMenu,
+  IconPlay,
+  IconRack,
+  IconReset,
+  IconRetry,
+  IconUndo,
+} from './icons';
 
 const MODES: [Mode, string][] = [
   ['nine', '9-Ball'],
@@ -427,6 +428,9 @@ export function Toolbar() {
           </Tool>
           <Tool label="Replay" onClick={() => startReplay()} disabled={!last}>
             <IconPlay />
+          </Tool>
+          <Tool label="Reset" onClick={resetTable}>
+            <IconReset />
           </Tool>
           <Tool label="Re-rack" onClick={() => newRack()}>
             <IconRack />

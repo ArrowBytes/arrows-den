@@ -109,3 +109,10 @@ export function BallIcon({ id, size = 20, dim = false }: { id: number; size?: nu
     </svg>
   );
 }
+export const IconReset = () => (
+  <Icon>
+    <path d="M5 5v14" />
+    <path d="M20 12H9" />
+    <path d="M13 8l-4 4 4 4" />
+  </Icon>
+);

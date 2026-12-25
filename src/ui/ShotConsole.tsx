@@ -119,7 +119,7 @@ export function ElevationControl() {
   const c = Math.cos(e);
   const s = Math.sin(e);
   const why =
-    blocker === 'none'
+    blocker === 'none' || want > min + 0.005
       ? ''
       : blocker === 'rail'
         ? 'Raised to clear the rail'
@@ -161,7 +161,7 @@ export function ElevationControl() {
         <span className="num w-8 shrink-0 text-right text-paper">{deg(e).toFixed(0)}°</span>
       </label>
       {why && (
-        <p className="text-[12px] text-foul">
+        <p className={`text-[12px] ${min > 0.12 ? 'text-foul' : 'text-soft'}`}>
           {why} ({deg(min).toFixed(0)}° minimum)
         </p>
       )}

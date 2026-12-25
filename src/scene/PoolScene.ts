@@ -84,7 +84,11 @@ export class PoolScene {
   private readonly unsub: (() => void)[] = [];
   private readonly ro: ResizeObserver;
   /** Extra overlay content computed elsewhere (landing area, diamond system). */
-  extras: Pick<OverlayInput, 'landing' | 'diamonds'> = { landing: null, diamonds: [] };
+  extras: Pick<OverlayInput, 'landing' | 'diamonds' | 'reveal'> = {
+    landing: null,
+    diamonds: [],
+    reveal: null,
+  };
   onPreview: ((s: Session, q: Preview | null) => void) | null = null;
 
   constructor(
@@ -291,6 +295,7 @@ export class PoolScene {
     if (this.rig) {
       rig.aspect = this.rig.aspect;
       rig.covered = this.rig.covered;
+      rig.side = this.rig.side;
     }
     this.rig = rig;
     this.world.add(this.table, this.balls.root, this.cue.root, this.overlay.root);
@@ -625,8 +630,8 @@ export class PoolScene {
       landing: this.extras.landing,
       diamonds: aids.diamonds ? this.extras.diamonds : [],
       ideal: s.idealAim,
-      actual: null,
-      arc: s.input.elevation > 0.15 && preset !== 'none',
+      reveal: this.extras.reveal,
+      arc: s.input.elevation > 0.15 && preset !== 'none' && preset !== 'reveal',
     });
   }
 
@@ -658,6 +663,7 @@ export class PoolScene {
       !!c && (!running || (!!q && q.t < 0.35)) && s.game?.phase !== 'over' && s.camera !== 'follow';
     if (!c || !this.cue.root.visible) return;
     const shot = running && s.last ? s.last.shot : currentShot(s);
+    this.cue.fade(!running && shot.elevation > 0.3 && (s.camera === 'cue' || s.camera === 'standing'));
     let pull = live.pull;
     if (q) {
       const back = 0.05 + Math.min(0.2, shot.speed * 0.03);
@@ -691,6 +697,7 @@ export class PoolScene {
     this.renderer.setSize(w, h, false);
     this.rig.aspect = w / h;
     this.rig.covered = w < 640 && h > 520 ? Math.min(0.4, 230 / h) : 0;
+    this.rig.side = w >= 640 ? Math.min(0.3, 265 / w) : 0;
     this.overlay.resize(w, h);
     this.dirty = true;
   }

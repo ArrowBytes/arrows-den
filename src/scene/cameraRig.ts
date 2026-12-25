@@ -31,10 +31,12 @@ export class CameraRig {
   private readonly wantUp = new THREE.Vector3();
   private fov = 46;
   private started = false;
-  private appliedCover = -1;
+  private appliedCover = '';
   aspect = 1.6;
   /** Share of the screen height hidden by controls at the bottom; the view is centred above it. */
   covered = 0;
+  /** Share of the width taken by the shot console; the overhead view is fitted beside it. */
+  side = 0;
 
   constructor(private readonly table: Table) {}
 
@@ -111,8 +113,8 @@ export class CameraRig {
         // Long side across the screen in landscape, up the screen in portrait.
         const h = portrait
           ? Math.max(L / 2 / half, W / 2 / (half * this.aspect))
-          : Math.max(W / 2 / half, L / 2 / (half * this.aspect));
-        this.wantPos.set(0, h * 1.12 * z, 0);
+          : Math.max(W / 2 / half, L / 2 / (half * this.aspect * (1 - this.side)));
+        this.wantPos.set(0, h * (this.side ? 1.04 : 1.12) * z, 0);
         this.wantTarget.set(0, 0, 0);
         if (portrait) this.wantUp.set(1, 0, 0);
         else this.wantUp.set(0, 0, -1);
@@ -146,13 +148,22 @@ export class CameraRig {
       this.target.copy(this.wantTarget);
     }
     const cam = this.camera;
+    const side = mode === 'top' && !portrait ? this.side : 0;
+    const cover = `${this.covered}|${side}`;
     cam.position.copy(this.pos);
     cam.up.copy(this.up);
     cam.lookAt(this.target);
-    if (cam.fov !== this.fov || cam.aspect !== this.aspect || this.covered !== this.appliedCover) {
-      this.appliedCover = this.covered;
-      if (this.covered > 0)
-        cam.setViewOffset(1000 * this.aspect, 1000, 0, this.covered * 500, 1000 * this.aspect, 1000);
+    if (cam.fov !== this.fov || cam.aspect !== this.aspect || cover !== this.appliedCover) {
+      this.appliedCover = cover;
+      if (this.covered > 0 || side > 0)
+        cam.setViewOffset(
+          1000 * this.aspect,
+          1000,
+          side * 500 * this.aspect,
+          this.covered * 500,
+          1000 * this.aspect,
+          1000,
+        );
       else cam.clearViewOffset();
       cam.fov = this.fov;
       cam.aspect = this.aspect;
