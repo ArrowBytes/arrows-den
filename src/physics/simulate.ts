@@ -653,7 +653,10 @@ export function run(
           const depth = R - b.z;
           const v2 = b.vx * b.vx + b.vy * b.vy;
           const left = v2 - 2 * p.g * Math.max(0, depth);
-          if (depth < 0.3 * R && left > 0) {
+          // Only the table side of the hole has a slate edge to climb; elsewhere the liner stops the ball.
+          const o = table.pockets[idx]!;
+          const openSide = (b.x - o.hx) * o.ax + (b.y - o.hy) * o.ay < -0.3 * o.hr;
+          if (openSide && depth < 0.3 * R && left > 0) {
             const f = Math.sqrt(left / v2);
             b.vx *= f;
             b.vy *= f;

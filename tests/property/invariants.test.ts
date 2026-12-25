@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { simulate, totalEnergy, type BallPos, type Shot } from '../../src/physics';
+import { energy, simulate, type BallPos, type Shot } from '../../src/physics';
 import { S, type Ball } from '../../src/physics/ball';
 import { P, shot, T } from '../helpers';
 
@@ -62,7 +62,13 @@ function check(balls: BallPos[], s: Shot): void {
   let prev = Infinity;
   const r = simulate(balls, s, T, P, {
     onStep: (list, t, e) => {
-      const E = totalEnergy(list, P);
+      // A ball in a pocket that has rubbed the facing on its way down sits below its free-fall energy, so
+      // its balance relative to the cloth can be negative. Floor each such ball at zero: it can never give
+      // that deficit back, and removing it must not look like a gain.
+      const E = list.reduce(
+        (sum, b) => sum + (b.s === S.Falling ? Math.max(0, energy(b, P)) : energy(b, P)),
+        0,
+      );
       // Allowance: the documented minimum-separation speed, V_SEP, can add at most ~1e-7 J per contact.
       if (E > prev + 2e-7) throw new Error(`energy rose by ${E - prev} J at t=${t} (${JSON.stringify(e)})`);
       prev = E;

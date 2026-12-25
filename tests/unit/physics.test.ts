@@ -229,7 +229,6 @@ describe('cue strike', () => {
 
 describe('follow, draw and english', () => {
   const headOn = (b: number, ball = 3): number => {
-    let x = 0;
     const r = simulate(
       [
         { id: 0, x: -0.7, y: 0 },
@@ -239,8 +238,7 @@ describe('follow, draw and english', () => {
       OPEN,
       P,
     );
-    x = r.balls[0]!.x;
-    return x + 2 * R;
+    return r.balls[0]!.x + 2 * R;
   };
   it('follow goes forward, draw comes back, stop stops', () => {
     expect(headOn(0.35)).toBeGreaterThan(0.3);
@@ -290,8 +288,6 @@ describe('follow, draw and english', () => {
 
 describe('jump shots', () => {
   const jump = (blockerX: number, elevation: number, ball: number) => {
-    let apex = 0;
-    let vz0 = 0;
     let bump = false;
     const r = simulate(
       [
@@ -310,9 +306,9 @@ describe('jump shots', () => {
       },
     );
     const s = r.paths.get(0)![0]!;
-    vz0 = s.vz;
+    const vz0 = s.vz;
     const t = s.vz / P.g;
-    apex = s.z + s.vz * t - 0.5 * P.g * t * t - R;
+    const apex = s.z + s.vz * t - 0.5 * P.g * t * t - R;
     // Height of the ball's centre when it passes the blocker, from geometry alone.
     const minClear = Math.min(
       ...Array.from({ length: 2001 }, (_, i) => {
