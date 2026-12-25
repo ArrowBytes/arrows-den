@@ -18,7 +18,7 @@ import {
   type CameraMode,
   type Mode,
 } from '../state/session';
-import { useSettings } from '../state/settings';
+import { useAids, useSettings } from '../state/settings';
 import {
   BallIcon,
   IconGear,
@@ -156,6 +156,8 @@ export function Status() {
   const phase = useSession((s) => s.phase);
   const contact = useSession((s) => s.readout?.contact?.ball ?? null);
   const pocket = useSession((s) => s.readout?.pocket ?? null);
+  const training = useSession((s) => s.training);
+  if (training) return null;
   if (!game)
     return mode === 'practice' && phase === 'aim' ? (
       <p className="text-center text-[13px] text-soft short:hidden">
@@ -323,7 +325,7 @@ export function Messages() {
 export function Readout() {
   const q = useSession((s) => s.readout);
   const phase = useSession((s) => s.phase);
-  const aids = useSettings((s) => s.aids);
+  const { aids } = useAids();
   const c = q?.contact;
   if (phase !== 'aim' || !c || !(aids.fraction || aids.effects || aids.margin)) return null;
   const cut = Math.abs(toDeg(c.cut));
@@ -388,6 +390,7 @@ export function Toolbar() {
   const canUndo = useSession((s) => s.canUndo);
   const last = useSession((s) => s.last !== null);
   const rate = useSession((s) => s.replaySpeed);
+  const training = useSession((s) => s.training);
   const Tool = ({
     label,
     onClick,
@@ -420,19 +423,19 @@ export function Toolbar() {
       </select>
       {phase === 'aim' ? (
         <>
-          <Tool label="Undo" onClick={undo} disabled={!canUndo}>
+          <Tool label="Undo" onClick={undo} disabled={!canUndo || training}>
             <IconUndo />
           </Tool>
-          <Tool label="Retry" onClick={() => retry()} disabled={!last || !canUndo}>
+          <Tool label="Retry" onClick={() => retry()} disabled={!last || !canUndo || training}>
             <IconRetry />
           </Tool>
           <Tool label="Replay" onClick={() => startReplay()} disabled={!last}>
             <IconPlay />
           </Tool>
-          <Tool label="Reset" onClick={resetTable}>
+          <Tool label="Reset" onClick={resetTable} disabled={training}>
             <IconReset />
           </Tool>
-          <Tool label="Re-rack" onClick={() => newRack()}>
+          <Tool label="Re-rack" onClick={() => newRack()} disabled={training}>
             <IconRack />
           </Tool>
         </>

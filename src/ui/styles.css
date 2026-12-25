@@ -47,6 +47,9 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
+[tabindex='-1']:focus-visible {
+  outline: none !important;
+}
 :focus-visible {
   outline: 2px solid var(--color-brass);
   outline-offset: 2px;

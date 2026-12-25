@@ -90,6 +90,17 @@ export const useSettings = create<SettingsStore>((set) => ({
 
 useSettings.subscribe((s) => save('settings', SettingsSchema.parse(s)));
 
+/** Lessons borrow the guides without touching what the player chose. */
+export const useAidOverride = create<{ value: { preset: AssistPreset; aids: Aids } | null }>(() => ({
+  value: null,
+}));
+export const activeAids = (): { preset: AssistPreset; aids: Aids } =>
+  useAidOverride.getState().value ?? useSettings.getState();
+export const useAids = (): { preset: AssistPreset; aids: Aids } => {
+  const own = useSettings();
+  return useAidOverride((s) => s.value) ?? own;
+};
+
 export interface World {
   p: PhysicsParams;
   table: Table;

@@ -7,7 +7,7 @@ import type { BallPos, Shot } from '../physics';
 import { lightWorker } from '../workers/client';
 import { live } from './live';
 import { currentShot, targets, useSession, type Session } from './session';
-import { useSettings, world } from './settings';
+import { activeAids, useSettings, world } from './settings';
 
 /** Comparison drawn on the cloth after a shot: what would have worked against what was played. */
 export interface Reveal {
@@ -57,7 +57,7 @@ let timer = 0;
 export function refreshAssist(): void {
   const mine = ++ticket;
   clearTimeout(timer);
-  const { aids } = useSettings.getState();
+  const { aids } = activeAids();
   if (!aids.landing && !aids.diamonds) {
     const a = useAssist.getState();
     if (a.landing || a.system) useAssist.setState({ landing: null, system: null, systemBusy: false });
@@ -92,7 +92,8 @@ function review(s: Session): void {
   // Without a pocket in mind only the obvious failures are worth a comment.
   if (!rec.target && !rec.result.strike?.miscue && rec.facts.firstHit !== null) return;
   const { p, table } = world();
-  const { skill, preset } = useSettings.getState();
+  const { skill } = useSettings.getState();
+  const { preset } = activeAids();
   const left = targets(s);
   const goesOn = !rec.facts.scratch && !s.placing && s.game?.phase !== 'over' && left.length > 0;
   const q = goesOn ? positionQuality(s.balls, left, table, p, skill) : null;

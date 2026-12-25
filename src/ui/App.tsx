@@ -6,7 +6,10 @@ import { refreshAssist, startAssist, useAssist } from '../state/assist';
 import * as actions from '../state/session';
 import { newRack, setLayout, useSession } from '../state/session';
 import { coachMe, startCoach, useCoach } from '../state/coach';
+import { startProgress, useProgress } from '../state/progress';
+import { startTraining, useTraining } from '../state/training';
 import { CoachCard } from './Coach';
+import { DrillsPanel, LearnPanel, ProgressPanel, TrainingCard } from './Learn';
 import { AnalysisCard, DiamondCard, PathCard } from './Assist';
 import { useSettings, world } from '../state/settings';
 import { Hint, Messages, Readout, Status, Toolbar, TopBar } from './Hud';
@@ -26,7 +29,8 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const [fail, setFail] = useState<'none' | 'webgl' | 'lost'>('none');
   const panel = useSession((s) => s.panel);
-  const coaching = useCoach((s) => s.status !== 'off');
+  const learning = useTraining((s) => s.kind !== null);
+  const coaching = useCoach((s) => s.status !== 'off') || learning;
   const coach = useCallback(() => void coachMe(), []);
   useKeys(coach);
   useEffect(() => {
@@ -42,6 +46,11 @@ export function App() {
       offs.push(
         startAssist(),
         startCoach(),
+        startProgress(),
+        startTraining(),
+        useTraining.subscribe((c, o) => {
+          if (c.zones !== o.zones) sc.setZones(c.zones);
+        }),
         useCoach.subscribe((c, o) => {
           if (c.zones !== o.zones) sc.setZones(c.zones);
         }),
@@ -63,6 +72,8 @@ export function App() {
           settings: useSettings,
           assist: useAssist,
           coach: useCoach,
+          training: useTraining,
+          progress: useProgress,
         };
     } catch (e) {
       console.error(e);
@@ -97,7 +108,7 @@ export function App() {
           </div>
         </div>
       )}
-      <TopBar onCoach={coach} />
+      <TopBar onCoach={learning ? undefined : coach} />
       <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2">
         <div className={coaching ? 'max-sm:hidden' : 'contents'}>
           <Status />
@@ -110,13 +121,13 @@ export function App() {
           </div>
         )}
         <div className="w-full sm:hidden">
-          <CoachCard />
-          <AnalysisCard />
+          {learning ? <TrainingCard /> : <CoachCard />}
+          {!learning && <AnalysisCard />}
         </div>
       </div>
       <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 max-sm:hidden short:top-12 short:left-2">
-        <CoachCard />
-        <AnalysisCard />
+        {learning ? <TrainingCard /> : <CoachCard />}
+        {!learning && <AnalysisCard />}
         <DiamondCard />
       </div>
       <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 sm:flex-row sm:items-end sm:justify-between short:p-2">
@@ -131,6 +142,9 @@ export function App() {
           <ShotConsole />
         </div>
       </div>
+      {panel === 'learn' && <LearnPanel />}
+      {panel === 'drills' && <DrillsPanel />}
+      {panel === 'progress' && <ProgressPanel />}
       {panel === 'settings' && <SettingsPanel />}
       {panel === 'layouts' && <LayoutsPanel />}
       {panel === 'shortcuts' && <ShortcutsPanel />}

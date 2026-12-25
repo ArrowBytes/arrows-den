@@ -15,7 +15,7 @@ import {
   type Session,
 } from '../state/session';
 import { live } from '../state/live';
-import { reducedMotion, useSettings, world } from '../state/settings';
+import { activeAids, reducedMotion, useAidOverride, useSettings, world } from '../state/settings';
 import { Balls } from './balls';
 import { CameraRig } from './cameraRig';
 import { CueMesh } from './cue';
@@ -374,6 +374,11 @@ export class PoolScene {
         this.dirty = true;
       }),
     );
+    this.unsub.push(
+      useAidOverride.subscribe(() => {
+        this.previewDirty = this.dirty = true;
+      }),
+    );
     let w = world();
     let { quality, lighting } = useSettings.getState();
     this.unsub.push(
@@ -625,7 +630,7 @@ export class PoolScene {
   }
 
   private drawOverlay(s: Session, margin: OverlayInput['margin']): void {
-    const { aids, preset } = useSettings.getState();
+    const { aids, preset } = activeAids();
     this.overlay.update({
       preview: this.preview,
       cue: cueBall(s.balls) ?? null,
@@ -651,7 +656,7 @@ export class PoolScene {
     const q = this.preview;
     useSession.setState({ readout: q });
     this.onPreview?.(s, q);
-    const { aids } = useSettings.getState();
+    const { aids } = activeAids();
     if (aids.margin && q?.contact && q.pocket !== null) {
       const { p, table } = world();
       const m = marginOfError(s.balls, currentShot(s), q.contact.ball, q.pocket, table, p);

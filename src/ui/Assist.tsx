@@ -5,7 +5,7 @@ import { DEFAULT_PARAMS } from '../physics';
 import { systemTarget, useAssist } from '../state/assist';
 import { useCoach } from '../state/coach';
 import { retry, setInput, targets, useSession } from '../state/session';
-import { useSettings, world } from '../state/settings';
+import { useAids, world } from '../state/settings';
 import { IconClose } from './icons';
 
 const BALL_RADIUS = DEFAULT_PARAMS.R;
@@ -78,7 +78,7 @@ export function PathCard() {
   const elev = useSession((s) => Math.max(s.input.elevation, s.elevation.min));
   const aim = useSession((s) => s.input.aim);
   const phase = useSession((s) => s.phase);
-  const preset = useSettings((s) => s.preset);
+  const { preset } = useAids();
   const hidden = preset === 'none' || preset === 'reveal' || phase !== 'aim' || !q;
   const flight = useMemo(
     () => (hidden || elev < 0.12 ? null : describeFlight(balls, q.sim, world().p)),
@@ -104,7 +104,7 @@ export function PathCard() {
 }
 
 export function DiamondCard() {
-  const on = useSettings((s) => s.aids.diamonds);
+  const on = useAids().aids.diamonds;
   const { system, systemKind, systemBusy } = useAssist();
   const phase = useSession((s) => s.phase);
   const s = useSession();
