@@ -1,6 +1,6 @@
 # Credits
 
-**Made for this project, generated in code:** ball, cloth, wood, leather, rug and floor textures; the table, cue, room and furniture; the four framed prints; the neon sign; lesson illustrations; icons; all sounds and the room ambience. There are no downloaded images, models or recordings.
+**Made for this project, generated in code:** ball, cloth, wood, leather, rug and floor textures; the table, cue, room, furniture and people; the four framed prints; the neon sign; guide illustrations; icons; all sounds and the room ambience. There are no downloaded images, models or recordings.
 
 **Fonts:** Inter and Source Serif 4, both under the SIL Open Font License 1.1, bundled from Fontsource.
 

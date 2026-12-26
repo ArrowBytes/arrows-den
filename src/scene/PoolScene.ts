@@ -15,7 +15,7 @@ import {
   type Session,
 } from '../state/session';
 import { live } from '../state/live';
-import { activeAids, reducedMotion, useAidOverride, useSettings, world } from '../state/settings';
+import { activeAids, reducedMotion, STACKED, useSettings, world } from '../state/settings';
 import { Balls } from './balls';
 import { CameraRig } from './cameraRig';
 import { CueMesh } from './cue';
@@ -49,8 +49,11 @@ export class PoolScene {
   private ambient!: THREE.HemisphereLight;
   private lamp: THREE.Group | null = null;
   private lampGlow: THREE.MeshBasicMaterial | null = null;
-  private room: { root: THREE.Group; setBright: (b: boolean) => void; tick: (t: number) => boolean } | null =
-    null;
+  private room: {
+    root: THREE.Group;
+    setBright: (b: boolean) => void;
+    tick: (t: number, still: boolean) => boolean;
+  } | null = null;
   private env: THREE.WebGLRenderTarget | null = null;
 
   private raf = 0;
@@ -326,8 +329,7 @@ export class PoolScene {
     const rig = new CameraRig(table);
     if (this.rig) {
       rig.aspect = this.rig.aspect;
-      rig.covered = this.rig.covered;
-      rig.side = this.rig.side;
+      Object.assign(rig.inset, this.rig.inset);
     }
     this.rig = rig;
     this.world.add(this.table, this.balls.root, this.cue.root, this.overlay.root);
@@ -404,11 +406,6 @@ export class PoolScene {
           this.previewDirty = true;
         if (s.camera !== o.camera) this.rig.resetLook();
         this.dirty = true;
-      }),
-    );
-    this.unsub.push(
-      useAidOverride.subscribe(() => {
-        this.previewDirty = this.dirty = true;
       }),
     );
     let w = world();
@@ -581,6 +578,11 @@ export class PoolScene {
     if (this.play) this.advancePlay(s, raw);
     if (this.previewDirty && s.phase === 'aim' && now >= this.previewAfter) this.refreshPreview(s, now);
     if (this.readoutPending && now - this.readoutAt > 90) this.publish(now);
+    // While the balls roll the controls are away; keep the framing so that the view holds still.
+    if (s.phase === 'aim' && now - this.measured > 150) {
+      this.measured = now;
+      this.measure();
+    }
     const c = cueBall(s.balls);
     const mesh = this.balls.position(0);
     const running = s.phase !== 'aim';
@@ -592,7 +594,7 @@ export class PoolScene {
       { cue: focus, aim, running, instant: reducedMotion() || now < this.aimingUntil },
       dt,
     );
-    const alive = this.room?.tick(now / 1000) ?? false;
+    const alive = this.room?.tick(now / 1000, reducedMotion() || this.level === 0) ?? false;
     if (!this.dirty && !moving && !this.play && !alive) return;
     this.dirty = false;
     this.placeCue(s);
@@ -756,14 +758,43 @@ export class PoolScene {
   }
   private cap: number = QUALITY.length - 1;
 
+  /** Find out which parts of the screen the controls cover, so that the table can be framed beside them. */
+  private measure(): void {
+    const box = this.host.getBoundingClientRect();
+    const { width: w, height: h } = box;
+    if (!w || !h) return;
+    // Standing at the table you also see the room beyond it.
+    const room = useSession.getState().camera === 'top' || h < 520 ? 0.07 : 0.27;
+    const want = { l: 0.012, r: 0.012, t: room, b: 0.02 };
+    const stacked = matchMedia(STACKED).matches;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-cover]')) {
+      const q = el.getBoundingClientRect();
+      if (!q.width || !q.height) continue;
+      const x = (q.left + q.right) / 2 - box.left;
+      const y = (q.top + q.bottom) / 2 - box.top;
+      const edge = el.dataset.cover === 'side' && !stacked ? (x > w / 2 ? 'r' : 'l') : y > h / 2 ? 'b' : 't';
+      const size = {
+        l: (q.right - box.left) / w,
+        r: (box.right - q.left) / w,
+        t: (q.bottom - box.top) / h,
+        b: (box.bottom - q.top) / h,
+      }[edge];
+      want[edge] = Math.max(want[edge], size + 0.01);
+    }
+    want.l = Math.min(want.l, 0.42);
+    want.r = Math.min(want.r, 0.42);
+    want.t = Math.min(want.t, 0.45);
+    want.b = Math.min(want.b, 0.45);
+    Object.assign(this.rig.inset, want);
+  }
+  private measured = 0;
+
   private resize(): void {
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
     this.renderer.setSize(w, h, false);
     this.rig.aspect = w / h;
-    this.rig.covered =
-      w < 640 && h > 520 ? Math.min(0.46, (matchMedia('(pointer: coarse)').matches ? 330 : 270) / h) : 0;
-    this.rig.side = w >= 640 ? Math.min(0.3, 265 / w) : 0;
+    this.measure();
     this.overlay.resize(w, h);
     this.dirty = true;
   }

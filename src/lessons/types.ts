@@ -1,8 +1,7 @@
 import type { CueKind } from '../physics';
-import type { AidKey } from '../state/settings';
 
 /**
- * Lessons and drills are plain data. Positions are in diamonds from the centre of the table: x runs from -4 (head)
+ * Drills are plain data. Positions are in diamonds from the centre of the table: x runs from -4 (head)
  * to 4 (foot), y from -2 (right) to 2 (left), so the same layout fits every table size.
  */
 export type Spot = readonly [id: number, x: number, y: number];
@@ -64,27 +63,6 @@ export interface Setup {
   /** Extra line shown with this shot. */
   tip?: string;
 }
-export interface Question {
-  ask: string;
-  options: readonly string[];
-  answer: number;
-  why: string;
-}
-
-export interface Lesson {
-  id: string;
-  title: string;
-  /** Short paragraphs. */
-  text: readonly string[];
-  figure?: FigureId;
-  demo: Setup;
-  guided: Setup;
-  tests: readonly (Setup | Question)[];
-  /** Correct attempts needed. */
-  pass: number;
-  /** Guides to show in the guided attempt on top of the full set. */
-  aids?: readonly AidKey[];
-}
 export type FigureId =
   | 'controls'
   | 'stance'
@@ -101,8 +79,6 @@ export type FigureId =
   | 'jump'
   | 'masse'
   | 'break';
-
-export const isQuestion = (q: Setup | Question): q is Question => 'ask' in q;
 
 export interface DrillLevel {
   name: string;

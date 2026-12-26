@@ -59,43 +59,45 @@ test('opens on a playable table and breaks @webkit', async ({ table: p }) => {
   expect((await probe(p)).balls.length).toBeGreaterThan(0);
 });
 
-test('a newcomer can pot a ball with the lesson and the keys', async ({ table: p }) => {
-  await menu(p, 'Lessons');
-  await p.getByRole('button', { name: /Controls/ }).click();
-  await p.getByRole('button', { name: 'Try it' }).last().click();
+test('a newcomer can pot a ball with the coach', async ({ table: p }) => {
+  await p.getByRole('button', { name: 'Practice' }).click();
   const n = (await probe(p)).balls.length;
-  // Turn until the guide runs into the pocket, as the lesson says.
-  let found = false;
-  for (const [key, count] of [
-    ['ArrowLeft', 30],
-    ['ArrowRight', 60],
-  ] as const)
-    for (let i = 0; i < count && !found; i++) {
-      await p.keyboard.press(key);
-      await p.waitForTimeout(110);
-      found = (await probe(p)).pocket !== null;
-    }
-  expect(found).toBe(true);
+  await p.getByRole('button', { name: 'Coach me' }).click();
+  const line = p.getByRole('button', { name: 'Line it up for me' }).locator('visible=true');
+  await line.click({ timeout: 15000 });
+  await expect(p.getByRole('button', { name: 'Lined up' }).locator('visible=true')).toBeDisabled();
   await p.keyboard.press('Space');
-  await expect(p.getByText('Good.').locator('visible=true')).toBeVisible({ timeout: 20000 });
-  expect((await probe(p)).balls.length).toBe(n - 1);
+  await settled(p, 1);
+  expect((await probe(p)).balls).toHaveLength(n - 1);
 });
 
-test('coach answers, shows a plan and puts the table back @webkit', async ({ table: p }) => {
+test('coach says what went wrong, how to hit this shot and what comes next @webkit', async ({ table: p }) => {
   await p.getByRole('button', { name: 'Practice' }).click();
-  const before = (await probe(p)).balls;
-  const t0 = Date.now();
+  const before = await probe(p);
   await p.getByRole('button', { name: 'Coach me' }).click();
-  const show = p
-    .getByRole('button', { name: /^Show me/ })
-    .locator('visible=true')
-    .first();
-  await expect(show).toBeVisible({ timeout: 15000 });
-  test.info().annotations.push({ type: 'coach', description: `${Date.now() - t0} ms` });
-  await show.click();
-  await expect.poll(async () => (await probe(p)).phase).not.toBe('aim');
-  await expect.poll(async () => (await probe(p)).phase, { timeout: 30000 }).toBe('aim');
-  expect((await probe(p)).balls).toEqual(before);
+  const card = p.getByRole('region', { name: 'Coach' }).locator('visible=true');
+  await expect(card.getByText('How to hit it')).toBeVisible({ timeout: 15000 });
+  await expect(card.getByText(/Picture a ball touching the \d/)).toBeVisible();
+  await expect(card.getByText('For the next ball')).toBeVisible();
+  await expect(card.getByText('Your last shot')).toHaveCount(0);
+  // The aim stays the player's own until they ask, and nothing on the table moves.
+  const now = await probe(p);
+  expect(now.aim).toBe(before.aim);
+  expect(now.balls).toEqual(before.balls);
+  // Play it a little off line: the coach explains the miss.
+  await card.getByRole('button', { name: 'Line it up for me' }).click();
+  await p.evaluate(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { session, actions } = (window as any).__llb;
+    actions.setInput({ aim: session.getState().input.aim + 0.035 });
+  });
+  await p.keyboard.press('Space');
+  await settled(p, 1);
+  await expect(card).toHaveCount(0);
+  await p.getByRole('button', { name: 'Coach me' }).click();
+  await expect(card.getByText('Your last shot')).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Try that one again' })).toBeVisible();
+  await expect(card.getByText('How to hit it')).toBeVisible({ timeout: 15000 });
 });
 
 test('works offline after the first visit', async ({ table: p, context }) => {
@@ -112,10 +114,7 @@ test('works offline after the first visit', async ({ table: p, context }) => {
   await p.getByRole('button', { name: 'Practice' }).click();
   await p.getByRole('button', { name: 'Coach me' }).click();
   await expect(
-    p
-      .getByRole('button', { name: /^Show me/ })
-      .locator('visible=true')
-      .first(),
+    p.getByRole('button', { name: 'Line it up for me' }).locator('visible=true').first(),
   ).toBeVisible({ timeout: 15000 });
   await context.setOffline(false);
 });
@@ -152,16 +151,21 @@ test('no accessibility violations in any view', async ({ table: p }) => {
     ).toEqual([]);
   };
   await scan('table');
-  for (const name of ['Lessons', 'Drills', 'Progress', 'Layouts', 'Settings', 'Keyboard shortcuts']) {
+  for (const name of ['Drills', 'Progress', 'Layouts', 'Settings', 'Keyboard shortcuts']) {
     await menu(p, name);
     await expect(p.locator('aside')).toBeVisible();
     await scan(name);
     await p.keyboard.press('Escape');
     await expect(p.locator('aside')).toHaveCount(0);
   }
-  await menu(p, 'Lessons');
-  await p.getByRole('button', { name: /Stance/ }).click();
-  await scan('lesson');
+  await p.getByRole('button', { name: 'Info' }).click();
+  await p.getByText('Ghost-ball aiming').click();
+  await expect(p.getByText(/Imagine a ball frozen/)).toBeVisible();
+  await scan('guide');
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Coach me' }).click();
+  await expect(p.getByText(/^Aim straight through/).locator('visible=true')).toBeVisible({ timeout: 15000 });
+  await scan('coach');
 });
 
 test('a layout survives as a link, and a broken link or broken storage does no harm', async ({
@@ -278,14 +282,6 @@ test('ghost drill: break, ball in hand with the playing cue, then a scored miss'
   });
   expect(s).toEqual({ placing: true, cue: 'playing', hold: null });
   await expect(p.getByRole('button', { name: 'Show me' })).toHaveCount(0);
-});
-
-test('questions hide the guides that would answer them', async ({ table: p }) => {
-  await menu(p, 'Lessons');
-  await p.getByRole('button', { name: /Tangent/ }).click();
-  await p.getByRole('button', { name: 'On your own' }).locator('visible=true').click();
-  await expect(p.getByText('Where does it go?').locator('visible=true')).toBeVisible();
-  await expect(p.getByText('° cut')).toHaveCount(0);
 });
 
 test('Space shoots after a button was clicked with the mouse', async ({ table: p }) => {
@@ -459,4 +455,61 @@ test('a shot makes real sound that does not distort', async ({ page: p }) => {
   expect(heard.starts).toBeGreaterThan(20);
   expect(heard.peak).toBeGreaterThan(0.2);
   expect(heard.peak).toBeLessThan(1);
+});
+
+test('the whole table is in view and clear of the controls, wherever you aim @webkit', async ({
+  table: p,
+}) => {
+  await expect(p).toHaveTitle('Arrows Den');
+  await p.getByRole('button', { name: 'Practice' }).click();
+  const hidden = (): Promise<string[]> =>
+    p.evaluate(() => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { scene } = (window as any).__llb;
+      const cam = scene.rig.camera;
+      const boxes = [...document.querySelectorAll('[data-cover]')].map((e) => e.getBoundingClientRect());
+      const out: string[] = [];
+      for (const x of [-1.27, 0, 1.27])
+        for (const y of [-0.635, 0.635]) {
+          const v = cam.position.clone().set(x, 0, -y).project(cam);
+          const sx = ((v.x + 1) / 2) * innerWidth;
+          const sy = ((1 - v.y) / 2) * innerHeight;
+          const on = sx > 0 && sy > 0 && sx < innerWidth && sy < innerHeight && v.z < 1;
+          const under = boxes.some(
+            (b) => b.width && sx > b.left && sx < b.right && sy > b.top && sy < b.bottom,
+          );
+          if (!on || under) out.push(`${x},${y} at ${sx.toFixed(0)},${sy.toFixed(0)}`);
+        }
+      return out;
+    });
+  const all = async (what: string): Promise<void> => {
+    for (const [x, y] of [
+      [-0.6, 0],
+      [1.15, 0.5],
+      [-1.15, -0.55],
+      [0.2, 0.58],
+    ] as const) {
+      for (let k = 0; k < 12; k++) {
+        await p.evaluate(
+          ([x, y, a]) => {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const { actions } = (window as any).__llb;
+            actions.moveBall(0, x, y);
+            actions.setInput({ aim: a });
+          },
+          [x, y, (k * Math.PI) / 6] as const,
+        );
+        await expect
+          .poll(hidden, { message: `${what}: cue ball ${x},${y}, aim ${k * 30}°`, timeout: 4000 })
+          .toEqual([]);
+      }
+    }
+  };
+  await all('playing');
+  await p.keyboard.press('4');
+  await expect.poll(hidden, { message: 'overhead' }).toEqual([]);
+  await p.keyboard.press('2');
+  await p.getByRole('button', { name: 'Coach me' }).click();
+  await expect(p.getByText('How to hit it').locator('visible=true')).toBeVisible({ timeout: 15000 });
+  await expect.poll(hidden, { message: 'with the coach open' }).toEqual([]);
 });

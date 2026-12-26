@@ -9,8 +9,8 @@ import { coachMe, startCoach, useCoach } from '../state/coach';
 import { startProgress, useProgress } from '../state/progress';
 import { startTraining, useTraining } from '../state/training';
 import { CoachCard } from './Coach';
-import { DrillsPanel, LearnPanel, ProgressPanel, TrainingCard } from './Learn';
-import { AnalysisCard, DiamondCard, PathCard } from './Assist';
+import { DrillsPanel, InfoPanel, ProgressPanel, TrainingCard } from './Learn';
+import { DiamondCard, PathCard } from './Assist';
 import { useSettings, world } from '../state/settings';
 import { Hint, Messages, Readout, Status, Toolbar, TopBar } from './Hud';
 import { FineAim } from './FineAim';
@@ -128,7 +128,7 @@ export function App() {
               <p className="mt-3 text-soft">
                 {fail === 'lost'
                   ? 'Your device reclaimed the graphics memory. The table normally returns by itself; if it does not, reload the page. Your settings and progress are safe.'
-                  : 'Low Light Billiards needs WebGL2. Update your browser, or turn on hardware acceleration in its settings, then reload.'}
+                  : 'Arrows Den needs WebGL2. Update your browser, or turn on hardware acceleration in its settings, then reload.'}
               </p>
               <button className="btn btn-brass mt-5" onClick={() => location.reload()}>
                 Reload
@@ -138,7 +138,7 @@ export function App() {
         )}
         <TopBar onCoach={learning ? undefined : coach} />
         <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2 short:z-20">
-          <div className={coaching ? 'max-sm:hidden' : 'recede'}>
+          <div className={`wide:hidden ${coaching ? 'hidden' : 'recede'}`}>
             <Status />
           </div>
           <Messages />
@@ -148,37 +148,36 @@ export function App() {
             </div>
           )}
           {!coaching && (
-            <div className="sm:hidden">
+            <div className="wide:hidden">
               <Readout />
             </div>
           )}
-          <div className="w-full sm:hidden">
-            {learning ? <TrainingCard /> : <CoachCard />}
-            {!learning && <AnalysisCard />}
-          </div>
+          <div className="w-full wide:hidden">{learning ? <TrainingCard /> : <CoachCard />}</div>
         </div>
-        <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 max-sm:hidden short:top-12 short:left-2">
+        <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 stack:hidden short:top-12 short:left-2">
+          <div className={`self-start ${coaching ? 'short:hidden' : 'recede'}`}>
+            <Status />
+          </div>
           {learning ? <TrainingCard /> : <CoachCard />}
-          {!learning && <AnalysisCard />}
           <DiamondCard />
         </div>
-        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 sm:flex-row sm:items-end sm:justify-between short:p-2">
-          <div className="flex flex-wrap items-end gap-2 self-end max-sm:order-1 max-sm:w-full max-sm:justify-between sm:self-end">
-            <div className="flex flex-col gap-2 max-sm:w-full">
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 wide:flex-row wide:items-end wide:justify-between short:p-2">
+          <div className="flex flex-wrap items-end gap-2 self-end stack:order-1 stack:w-full stack:justify-between wide:self-end">
+            <div className="flex flex-col gap-2 stack:w-full">
               <FineAim className="hidden touch:short:flex" />
               <Toolbar />
             </div>
-            <div className={`max-sm:hidden ${coaching ? 'short:hidden' : ''}`}>
+            <div className={`stack:hidden ${coaching ? 'short:hidden' : ''}`}>
               <Readout />
             </div>
           </div>
-          <div className="flex flex-col items-end gap-2 self-end max-sm:order-2 max-sm:w-full max-sm:items-stretch short:flex-row short:items-end">
+          <div className="flex flex-col items-end gap-2 self-end stack:order-2 stack:w-full stack:items-stretch short:flex-row short:items-end">
             <PathCard />
             <FineAim className="hidden touch:tall:flex" />
             <ShotConsole />
           </div>
         </div>
-        {panel === 'learn' && <LearnPanel />}
+        {panel === 'info' && <InfoPanel />}
         {panel === 'drills' && <DrillsPanel />}
         {panel === 'progress' && <ProgressPanel />}
         {panel === 'settings' && <SettingsPanel />}

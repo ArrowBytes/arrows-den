@@ -16,6 +16,12 @@ const Icon = ({ children, ...p }: SVGProps<SVGSVGElement> & { children: ReactNod
     {children}
   </svg>
 );
+export const IconInfo = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.5M12 7.6v.1" />
+  </Icon>
+);
 export const IconGear = () => (
   <Icon>
     <circle cx="12" cy="12" r="3" />

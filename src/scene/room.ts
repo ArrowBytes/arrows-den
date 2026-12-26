@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeRng } from '../physics/rng';
+import { NAME } from '../name';
+import { animate, seat, type Look, type Seat } from './people';
 import { radialTexture, woodTexture } from './textures';
 
 /**
@@ -54,8 +56,13 @@ const LAMPS: Lamp[] = [
   { at: onWall('foot', 0, 0.55, 0.75), c: [1, 0.55, 0.22], k: 0.3 },
   { at: onWall('foot', -0.9, 0.5, 0.45), c: [1, 0.55, 0.22], k: 0.14 },
   { at: onWall('foot', 0.9, 0.5, 0.45), c: [1, 0.55, 0.22], k: 0.14 },
-  { at: onWall('foot', 2.15, 0.25, 0.95), c: [1, 0.2, 0.14], k: 0.07 },
+  { at: onWall('foot', 0, 0.75, 0), c: [1, 0.3, 0.18], k: 0.1 },
 ];
+/** Little pendants over the two lounge tables, and light on the two at the bar. */
+const PENDANTS = [-0.85, 0.85].map((u) => onWall('left', u, 0.86, 0.62));
+for (const at of PENDANTS) LAMPS.push({ at, c: [1, 0.7, 0.4], k: 0.2 });
+LAMPS.push({ at: onWall('foot', 1.5, 1.6, 1), c: [1, 0.68, 0.4], k: 0.24 });
+
 /** The long table lamp: a downward-facing strip, sampled at five points. */
 const STRIP = [-0.8, -0.4, 0, 0.4, 0.8];
 
@@ -113,7 +120,7 @@ function bake(geo: THREE.BufferGeometry, color: string, glow = 0): THREE.BufferG
 const seg = (l: number): number => Math.max(1, Math.min(48, Math.ceil(l / 0.16)));
 
 /** Collects geometry per material. */
-class Parts {
+export class Parts {
   readonly wood: THREE.BufferGeometry[] = [];
   readonly plain: THREE.BufferGeometry[] = [];
   private readonly rng = makeRng(31);
@@ -453,6 +460,192 @@ function cueRack(p: Parts): void {
   }
 }
 
+const LOOKS: Record<string, Look> = {
+  ana: { skin: '#c98f6b', hair: '#2a1710', top: '#b98a2f', legs: '#27303f', style: 'long', size: 0.96 },
+  ben: { skin: '#8a5638', hair: '#17100d', top: '#3f6a78', legs: '#2c2622', style: 'short', beard: true },
+  cleo: { skin: '#6f432c', hair: '#120c0a', top: '#8e3b46', legs: '#1f2230', style: 'bun', size: 0.95 },
+  dov: { skin: '#dca583', hair: '#7a4a26', top: '#5d6b45', legs: '#2f3644', style: 'cap' },
+  eli: { skin: '#d79f7d', hair: '#9a9188', top: '#c9bda4', legs: '#3a2f28', style: 'short', beard: true },
+  fay: { skin: '#b67a55', hair: '#5a2415', top: '#2f5d52', legs: '#262a36', style: 'long', size: 0.97 },
+};
+/** Two pairs on the banquette and one at the bar, each turned toward their friend. */
+function regulars(): Seat[] {
+  const bench = FLOOR + 0.455;
+  const stoolTop = FLOOR + 0.77;
+  const sit = (
+    w: Wall,
+    u: number,
+    v: number,
+    z: number,
+    toward: number,
+    group: number,
+    look: Look,
+    high = false,
+  ): Seat => {
+    const [ax, ay] = onWall(w, u, v, 0);
+    const [bx, by] = onWall(w, u + toward, v + 0.55, 0);
+    return {
+      at: [ax, ay, z],
+      face: Math.atan2(by - ay, bx - ax),
+      turn: Math.sign(toward) * -0.75,
+      look,
+      high,
+      group,
+    };
+  };
+  return [
+    sit('left', 0.5, 0.38, bench, 0.22, 0, LOOKS.ana!),
+    sit('left', 1.24, 0.38, bench, -0.22, 0, LOOKS.ben!),
+    sit('left', -1.24, 0.38, bench, 0.22, 1, LOOKS.dov!),
+    sit('left', -0.5, 0.38, bench, -0.22, 1, LOOKS.cleo!),
+    sit('foot', 1.2, 0.86, stoolTop, 0.4, 2, LOOKS.eli!, true),
+    sit('foot', 1.88, 0.86, stoolTop, -0.4, 2, LOOKS.fay!, true),
+  ];
+}
+
+function pendant(p: Parts, [x, y, z]: V3): void {
+  const m = new THREE.Matrix4();
+  p.cyl(m, 0.004, 0.004, CEIL - z - 0.1, [x, y, z + 0.1], '#2a1a10');
+  p.cyl(m, 0.105, 0.03, 0.11, [x, y, z], '#1f4a42', 0.05, 20);
+  p.cyl(m, 0.092, 0.092, 0.006, [x, y, z - 0.004], '#ffcf8a', 0.8, 20);
+}
+
+// ---- the name on the bar -----------------------------------------------------------------------
+
+/** Single-stroke capitals on a grid 1 high, for bending into neon tube. */
+const LETTERS: Record<string, { w: number; s: [number, number][][] }> = {
+  A: {
+    w: 0.66,
+    s: [
+      [
+        [0, 0],
+        [0.33, 1],
+        [0.66, 0],
+      ],
+      [
+        [0.13, 0.36],
+        [0.53, 0.36],
+      ],
+    ],
+  },
+  R: {
+    w: 0.56,
+    s: [
+      [
+        [0, 0],
+        [0, 1],
+        [0.32, 1],
+        [0.5, 0.92],
+        [0.55, 0.76],
+        [0.5, 0.6],
+        [0.32, 0.51],
+        [0, 0.51],
+      ],
+      [
+        [0.28, 0.51],
+        [0.56, 0],
+      ],
+    ],
+  },
+  O: {
+    w: 0.7,
+    s: [
+      Array.from({ length: 21 }, (_, i): [number, number] => {
+        const a = Math.PI / 2 + (i * 2 * Math.PI) / 20;
+        return [0.35 + 0.35 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)];
+      }),
+    ],
+  },
+  W: {
+    w: 0.92,
+    s: [
+      [
+        [0, 1],
+        [0.23, 0],
+        [0.46, 0.8],
+        [0.69, 0],
+        [0.92, 1],
+      ],
+    ],
+  },
+  S: {
+    w: 0.54,
+    s: [
+      [
+        [0.52, 0.84],
+        [0.4, 0.97],
+        [0.24, 1],
+        [0.08, 0.93],
+        [0.02, 0.77],
+        [0.09, 0.61],
+        [0.27, 0.52],
+        [0.45, 0.42],
+        [0.53, 0.25],
+        [0.46, 0.08],
+        [0.28, 0],
+        [0.12, 0.03],
+        [0, 0.17],
+      ],
+    ],
+  },
+  D: {
+    w: 0.62,
+    s: [
+      [
+        [0, 0],
+        [0, 1],
+        [0.26, 1],
+        [0.48, 0.9],
+        [0.6, 0.7],
+        [0.62, 0.5],
+        [0.6, 0.3],
+        [0.48, 0.1],
+        [0.26, 0],
+        [0, 0],
+      ],
+    ],
+  },
+  E: {
+    w: 0.5,
+    s: [
+      [
+        [0.5, 1],
+        [0, 1],
+        [0, 0],
+        [0.5, 0],
+      ],
+      [
+        [0, 0.52],
+        [0.42, 0.52],
+      ],
+    ],
+  },
+  N: {
+    w: 0.62,
+    s: [
+      [
+        [0, 0],
+        [0, 1],
+        [0.62, 0],
+        [0.62, 1],
+      ],
+    ],
+  },
+};
+/** Strokes of a word centred on (0, 0), `h` high. */
+function lettering(word: string, h: number): [number, number][][] {
+  const gap = 0.24;
+  const widths = [...word].map((c) => LETTERS[c]?.w ?? 0.34);
+  let x = -(widths.reduce((a, b) => a + b, 0) + gap * (word.length - 1)) / 2;
+  const out: [number, number][][] = [];
+  [...word].forEach((c, i) => {
+    for (const s of LETTERS[c]?.s ?? [])
+      out.push(s.map(([u, z]): [number, number] => [(x + u) * h, (z - 0.5) * h]));
+    x += widths[i]! + gap;
+  });
+  return out;
+}
+
 function sconce(p: Parts, w: Wall, u: number): void {
   const m = wallMatrix(w);
   p.box(m, [0.07, 0.015, 0.16], [u, 0.02, 0.76], BRASS);
@@ -464,7 +657,8 @@ function sconce(p: Parts, w: Wall, u: number): void {
 export function buildRoom(world: THREE.Group): {
   root: THREE.Group;
   setBright: (b: boolean) => void;
-  tick: (t: number) => boolean;
+  /** Moves the people. Returns whether the picture changed. */
+  tick: (t: number, still: boolean) => boolean;
 } {
   const root = new THREE.Group();
   const p = new Parts();
@@ -475,6 +669,15 @@ export function buildRoom(world: THREE.Group): {
   bar(p);
   banquette(p);
   cueRack(p);
+  for (const at of PENDANTS) pendant(p, at);
+  const people = regulars();
+  const movers = people.flatMap((q, i) =>
+    seat(p, () => new Parts(), q, people.slice(0, i).filter((o) => o.group === q.group).length),
+  );
+  for (const u of [1.2, 1.88]) {
+    const [x, y] = onWall('foot', u, 0.86, 0);
+    stool(p, x, y);
+  }
   for (const [w, u] of SCONCES) sconce(p, w, u);
   stool(p, 2.9, -2.35);
   stool(p, 2.3, -2.5);
@@ -499,6 +702,15 @@ export function buildRoom(world: THREE.Group): {
   };
   merged(p.wood, mat({ map: woodTexture([196, 160, 130], 21, 1.1) }));
   merged(p.plain, mat({}));
+
+  const skin = mat({});
+  const moving = movers.map((q) => {
+    const g = new THREE.Mesh(mergeGeometries(q.geo), skin);
+    for (const o of q.geo) o.dispose();
+    g.position.copy(q.pivot);
+    root.add(g);
+    return { g, q };
+  });
 
   // Floorboards and rug.
   const boards = draw(1024, 1024, (g, w, h) => {
@@ -571,39 +783,84 @@ export function buildRoom(world: THREE.Group): {
     frames.box(m, [s + 0.02, 0.034, s * 1.25 + 0.02], [u, 0.025, z], BRASS);
     mesh(bake(panel(s, s * 1.25, [u, 0.044, z], m), '#ffffff'), art[k]!);
   }
+  const plaque = draw(1024, 256, (g, w, h) => {
+    g.fillStyle = '#2a1710';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#d9ad62';
+    g.lineWidth = 8;
+    g.strokeRect(20, 20, w - 40, h - 40);
+    g.lineWidth = 15;
+    g.lineCap = g.lineJoin = 'round';
+    for (const s of lettering(NAME.toUpperCase(), 104)) {
+      g.beginPath();
+      s.forEach(([x, z], i) => (i ? g.lineTo(w / 2 + x, h / 2 - z) : g.moveTo(w / 2 + x, h / 2 - z)));
+      g.stroke();
+    }
+  });
+  const gilt = mat({ map: plaque });
+  // Facing the bar's sign, and over the cue rack.
+  for (const [w, u, z] of [
+    ['head', 0, 1.42],
+    ['left', 0, 1.42],
+  ] as const) {
+    const m = wallMatrix(w);
+    frames.box(m, [1.0, 0.03, 0.27], [u, 0.02, z], BRASS);
+    mesh(bake(panel(0.96, 0.24, [u, 0.04, z], m), '#ffffff', 0.12), gilt);
+  }
   merged(frames.plain, mat({}));
 
-  // One neon sign: a crescent over a cue and a ball.
+  // The name in neon along the front of the bar, with an arrow under it.
   const neon = new THREE.Group();
-  const tube = (pts: V3[], color: string, closed = false): void => {
-    const curve = new THREE.CatmullRomCurve3(
-      pts.map((q) => new THREE.Vector3(...q)),
-      closed,
-      'catmullrom',
-      0.5,
-    );
-    const g = new THREE.TubeGeometry(curve, 40, 0.0062, 8, closed).applyMatrix4(foot);
-    mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.85) }), neon);
+  const tube = (pts: [number, number][], color: string, r = 0.0085): void => {
+    const path = new THREE.CurvePath<THREE.Vector3>();
+    const v = pts.map(([u, z]) => new THREE.Vector3(-u, 0.468, z + 0.005));
+    for (let i = 1; i < v.length; i++) path.add(new THREE.LineCurve3(v[i - 1], v[i]));
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color), toneMapped: false, fog: false });
+    const list: THREE.BufferGeometry[] = [];
+    for (let i = 1; i < v.length; i++) {
+      const d = v[i]!.clone().sub(v[i - 1]!);
+      const g = new THREE.CapsuleGeometry(r, d.length(), 4, 8);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+      list.push(
+        g.translate(
+          ...v[i]!.clone()
+            .add(v[i - 1]!)
+            .multiplyScalar(0.5)
+            .toArray(),
+        ),
+      );
+    }
+    mesh(mergeGeometries(list).applyMatrix4(foot), m, neon);
+    for (const g of list) g.dispose();
   };
-  const ring = (cx: number, cz: number, r: number, a0: number, a1: number, n = 14): V3[] =>
-    Array.from({ length: n }, (_, i): V3 => {
-      const a = a0 + ((a1 - a0) * i) / (n - 1);
-      return [cx + r * Math.cos(a), 0.05, cz + r * Math.sin(a)];
-    });
+  for (const s of lettering(NAME.toUpperCase(), 0.24)) tube(s, '#ff7a55');
   tube(
-    [...ring(2.15, 1.08, 0.17, 0.95, 5.33, 18), ...ring(2.235, 1.08, 0.142, 4.98, 1.3, 12)],
-    '#ff6a4a',
-    true,
+    [
+      [-0.8, -0.2],
+      [0.8, -0.2],
+    ],
+    '#ffd9a0',
+    0.0065,
   );
   tube(
     [
-      [1.85, 0.05, 0.76],
-      [2.15, 0.05, 0.79],
-      [2.36, 0.05, 0.81],
+      [0.7, -0.15],
+      [0.8, -0.2],
+      [0.7, -0.25],
     ],
-    '#ffc48a',
+    '#ffd9a0',
+    0.0065,
   );
-  tube(ring(2.43, 0.822, 0.034, 0, (2 * Math.PI * 13) / 14, 14), '#ffc48a', true);
+  for (const x of [-0.8, -0.74])
+    for (const y of [-0.16, -0.24])
+      tube(
+        [
+          [x, -0.2],
+          [x - 0.05, y],
+        ],
+        '#ffd9a0',
+        0.0065,
+      );
   root.add(neon);
 
   // Soft glows around the few real light sources, in place of a full-screen bloom pass.
@@ -618,7 +875,8 @@ export function buildRoom(world: THREE.Group): {
     root.add(s);
   };
   for (const [w, u] of SCONCES) halo(onWall(w, u, 0.16, 0.83), 0.62, glow);
-  halo(onWall('foot', 2.17, 0.09, 0.98), 1.15, red);
+  for (const u of [-0.6, -0.2, 0.2, 0.6]) halo(onWall('foot', u, 0.5, -0.02), 0.8, red);
+  for (const at of PENDANTS) halo(at, 0.5, glow);
 
   // Light haze: the lamp's cone, just visible in the air.
   const haze = new THREE.BufferGeometry();
@@ -659,6 +917,7 @@ export function buildRoom(world: THREE.Group): {
   );
   mist.renderOrder = 5;
 
+  let last = 0;
   root.userData.mist = mist;
   world.add(root);
   return {
@@ -667,6 +926,12 @@ export function buildRoom(world: THREE.Group): {
       for (const { m, bright } of lit) m.color.setScalar((m.vertexColors ? 1 : 0.28) * (b ? bright : 1));
       root.userData.misty = !b;
     },
-    tick: () => false,
+    tick: (t, still) => {
+      // Thirty pictures a second are plenty for this, and spare the battery.
+      if (still || t - last < 1 / 31) return false;
+      last = t;
+      for (const { g, q } of moving) animate(g, q, t, 2);
+      return true;
+    },
   };
 }

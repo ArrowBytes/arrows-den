@@ -3,10 +3,8 @@ import { SYSTEM_NAMES, type SystemKind } from '../coach/diamonds';
 import { curveAmount, describeFlight, type Flight } from '../coach/flight';
 import { DEFAULT_PARAMS } from '../physics';
 import { systemTarget, useAssist } from '../state/assist';
-import { useCoach } from '../state/coach';
-import { retry, setInput, targets, useSession } from '../state/session';
+import { setInput, targets, useSession } from '../state/session';
 import { useAids, world } from '../state/settings';
-import { IconClose } from './icons';
 
 const BALL_RADIUS = DEFAULT_PARAMS.R;
 const cm = (m: number): string => `${(m * 100).toFixed(Math.abs(m) < 0.1 ? 1 : 0)} cm`;
@@ -159,49 +157,6 @@ export function DiamondCard() {
         <p className="mt-2 text-soft">
           {systemBusy ? 'Working it out…' : 'No route of this kind from here. Try another system or ball.'}
         </p>
-      )}
-    </section>
-  );
-}
-
-/** One line on what happened, the likely cause, and a single correction. */
-export function AnalysisCard() {
-  const a = useAssist((s) => s.analysis);
-  const reveal = useAssist((s) => s.reveal);
-  const phase = useSession((s) => s.phase);
-  const can = useSession((s) => s.canUndo);
-  const coaching = useCoach((s) => s.status !== 'off');
-  if (!a || phase !== 'aim' || coaching) return null;
-  return (
-    <section
-      aria-label="Shot review"
-      className="surface pointer-events-auto w-72 max-w-full p-3 text-[13px] short:w-64 short:p-2"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <h2
-          className={`font-serif text-[16px] leading-snug font-medium ${a.potted && a.position !== 'poor' ? 'text-good' : ''}`}
-        >
-          {a.headline}
-        </h2>
-        <button
-          className="-mt-1 -mr-1 p-1 text-soft hover:text-paper"
-          onClick={() => useAssist.setState({ analysis: null, reveal: null })}
-        >
-          <IconClose />
-          <span className="sr-only">Close shot review</span>
-        </button>
-      </div>
-      {a.cause && <p className="mt-1 text-soft">{a.cause}</p>}
-      <p className="mt-1.5">{a.fix}</p>
-      {reveal && (
-        <p className="mt-1.5 text-[12px] text-soft">
-          On the table: yellow dashes are the ideal line, red dots are your shot.
-        </p>
-      )}
-      {can && (!a.potted || a.position === 'poor') && (
-        <button className="btn mt-2.5 w-full" onClick={() => retry(a.ideal)}>
-          {a.ideal === null ? 'Retry this shot' : 'Retry with the ideal line'}
-        </button>
       )}
     </section>
   );

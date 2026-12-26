@@ -1,4 +1,4 @@
-import { MPH, TIP_UNIT, speedLabel, type BallPos, type PhysicsParams, type RailId } from '../physics';
+import { MPH, TIP_UNIT, speedLabel, type RailId } from '../physics';
 import { toDeg } from './aim';
 import type { CoachShot } from './advise';
 import { capital, pocketName } from './names';
@@ -9,7 +9,6 @@ const RAIL: Record<RailId, string> = {
   left: 'left rail',
   right: 'right rail',
 };
-const pct = (v: number): string => `${Math.round(v * 100)}%`;
 
 export function tipPhrase(a: number, b: number): string {
   const part = (v: number, pos: string, neg: string): string => {
@@ -48,12 +47,14 @@ export function fractionPhrase(fraction: number, cut: number): { name: string; a
 
 export interface CoachText {
   title: string;
-  /** One paragraph: hit, tip, speed, cue-ball path. */
-  how: string;
-  why: string;
-  risk: string;
-  /** Walk-through lines, in order. */
-  steps: { key: 'place' | 'see' | 'aim' | 'tip' | 'speed' | 'finish'; text: string }[];
+  /** Where to send the cue ball, by the ghost ball. */
+  hit: string;
+  /** Tip and speed. */
+  stroke: string;
+  /** What the cue ball does and what it leaves. */
+  next: string;
+  /** Only when something is likely to go wrong. */
+  risk: string | null;
 }
 
 function cuePath(s: CoachShot): { rails: string[]; end: { x: number; y: number } | null; dist: number } {
@@ -97,12 +98,7 @@ function cueSentence(s: CoachShot): string {
   return leave ? `The cue ball ${move} and leaves ${leave}.` : `The cue ball ${move}.`;
 }
 
-export function explain(
-  s: CoachShot,
-  p: PhysicsParams,
-  balls: readonly BallPos[],
-  other?: CoachShot,
-): CoachText {
+export function explain(s: CoachShot): CoachText {
   const speed = speedLabel(s.input.speed / MPH);
   const where = s.pocket !== null ? `the ${pocketName(s.pocket)}` : '';
   const f = s.contact ? fractionPhrase(s.contact.fraction, s.contact.cut) : null;
@@ -131,27 +127,37 @@ export function explain(
     s.kind === 'jump'
       ? ` Use the jump cue, raised to ${Math.round(toDeg(s.input.elevation))}°, and strike firmly through the ball.`
       : '';
-  const how =
+  const stroke =
     s.kind === 'break'
-      ? `Centre ball, about ${Math.round(s.input.speed / MPH)} mph. A square hit matters more than speed: the cue ball should stop near the middle of the table.`
-      : `${s.kind === 'kick' ? '' : `${f?.name ?? 'Full hit'}, `}${s.kind === 'kick' ? capital(tip) : tip}, ${speed} speed.${jump} ${cueSentence(s)}`;
+      ? `Centre ball, about ${Math.round(s.input.speed / MPH)} mph. A square hit matters more than speed.`
+      : `${capital(tip)}, ${speed} speed.${jump} Both are set for you.`;
 
-  const why = (() => {
-    if (s.kind === 'break')
-      return `In simulated breaks at your level, a ball dropped ${pct(s.chance)} of the time.`;
-    if (s.kind === 'safety')
-      return `No pot here is worth the risk. This legal hit usually leaves ${s.leaves < 0.25 ? 'nothing easy' : 'only a hard shot'}: about ${pct(s.leaves)} for the next player.`;
-    if (s.kind === 'kick')
-      return `The ${s.ball} is hidden, so the first job is a legal hit. You would manage it about ${pct(s.chance)} of the time.`;
-    const base = `At your level it goes in about ${pct(s.chance)} of the time`;
-    if (s.wins) return `${base}, and it wins the rack.`;
-    const tail =
-      s.nextBall !== null
-        ? `, and the next shot is ${s.next > 0.7 ? 'usually easy' : s.next > 0.4 ? 'reasonable' : 'still work'} (${pct(s.next)}).`
-        : '.';
-    if (other && other.chance > s.chance + 0.06 && other.pots !== null)
-      return `${base}${tail} There is an easier pot, but it leaves a worse next shot.`;
-    return base + tail;
+  const fix = Math.abs(toDeg(s.correction));
+  const ghost = (away: string): string =>
+    `Picture a ball touching the ${s.ball} on the side away from ${away}. That is the pale ball on the table: send the cue ball exactly there.`;
+  const eye = f ? ` From behind the cue ball it is a ${f.name.toLowerCase()}. ${f.aim}` : '';
+  const hit = (() => {
+    switch (s.kind) {
+      case 'break':
+        return `Aim straight through the middle of the ${s.ball}.`;
+      case 'kick':
+        return `Aim at the ${rails}, not at the ball. Follow the yellow line to the spot on the rail.`;
+      case 'combination':
+        return ghost(`the ${s.pots}'s own ghost ball`) + eye;
+      case 'bank':
+        return ghost(`the spot where it meets the ${rails}`) + eye;
+      case 'safety':
+        return `Send the cue ball to the pale ball beside the ${s.ball}.${eye}`;
+      default:
+        return `${ghost(`${where} pocket`)}${eye}${fix > 0.08 ? ` The yellow line already allows ${fix.toFixed(1)}° for throw.` : ''}`;
+    }
+  })();
+
+  const next = (() => {
+    if (s.kind === 'break') return 'Try to stop the cue ball near the middle of the table.';
+    if (s.kind === 'safety') return `${cueSentence(s)} No pot is worth the risk, so leave a hard shot.`;
+    const stop = s.sim.balls.some((b) => b.id === 0 && b.s === 0) ? ' Stop it in the circle.' : '';
+    return s.wins ? 'This one wins the rack. Just make it.' : cueSentence(s) + stop;
   })();
   const risk = (() => {
     if (s.scratch > 0.04 && s.scratchPocket !== null) {
@@ -161,64 +167,10 @@ export function explain(
           : s.scratchSpeed < 0
             ? 'Hitting too softly'
             : 'A slightly wrong hit';
-      return `${cause} risks a scratch in the ${pocketName(s.scratchPocket)} (${pct(s.scratch)}).`;
+      return `Careful: ${cause.toLowerCase()} can scratch in the ${pocketName(s.scratchPocket)}.`;
     }
-    if (s.kind === 'break') return 'An off-centre hit sends the cue ball flying toward a side pocket.';
-    if (s.foul - s.scratch > 0.12)
-      return s.kind === 'jump'
-        ? 'Too little height clips the blocking ball.'
-        : `A poor hit fouls: ${pct(s.foul)} of attempts.`;
-    if (s.kind === 'safety')
-      return s.leaves > 0.3
-        ? 'Wrong speed can open up a shot.'
-        : 'Little can go wrong if the speed is right.';
-    if (s.leaves > 0.45 && s.pots !== null && s.chance < 0.9)
-      return `If you miss, the balls are left open (${pct(s.leaves)} for the next shot).`;
-    if (s.contact && Math.abs(s.contact.cut) > 0.7)
-      return 'Thin cuts are usually hit too thick. Trust the edge.';
-    if (s.kind === 'kick') return 'Speed changes the rebound angle, so keep it as planned.';
-    if (s.chance < 0.35) return 'This is a low-percentage shot, so mind where the balls end up if it misses.';
-    if (s.next < 0.5 && s.nextBall !== null) return 'The pot is the easy part. Speed decides the next shot.';
-    return 'The main danger is rushing it.';
+    if (s.kind === 'jump') return 'Careful: too little height clips the ball in the way.';
+    return s.contact && Math.abs(s.contact.cut) > 0.7 ? 'Thin cuts are usually hit too thick.' : null;
   })();
-
-  const steps: CoachText['steps'] = [];
-  if (s.place)
-    steps.push({
-      key: 'place',
-      text: `Set the cue ball down ${placeWords(s.place, balls)}. That gives a comfortable angle.`,
-    });
-  steps.push({
-    key: 'see',
-    text:
-      s.kind === 'pot'
-        ? `Stand behind the ${s.ball} and look down the line to ${where}. The spot to hit is on the far side from the pocket.`
-        : `${title} Picture the whole path before you bend down.`,
-  });
-  const fix = Math.abs(toDeg(s.correction));
-  steps.push({
-    key: 'aim',
-    text:
-      s.kind === 'kick'
-        ? `Aim at the ${rails} first, not at the ball. Turn the cue to the marked line.`
-        : `${f?.aim ?? ''}${s.kind === 'pot' && fix > 0.08 ? ` The marked line already includes ${fix.toFixed(1)}° for throw${Math.abs(s.input.a) > 0.05 ? ' and squirt' : ''}.` : ''}`,
-  });
-  steps.push({ key: 'tip', text: `Set the tip: ${tip}.${jump}` });
-  steps.push({
-    key: 'speed',
-    text: `${capital(speed)} speed, about ${(s.input.speed / MPH).toFixed(0)} mph.`,
-  });
-  steps.push({ key: 'finish', text: `${cueSentence(s)} ${risk} When you are ready, shoot.` });
-  void p;
-  return { title, how, why, risk, steps };
-}
-
-function placeWords(at: { x: number; y: number }, balls: readonly BallPos[]): string {
-  const near = balls
-    .filter((b) => b.id !== 0)
-    .map((b) => ({ id: b.id, d: Math.hypot(b.x - at.x, b.y - at.y) }))
-    .sort((a, b) => a.d - b.d)[0];
-  return near
-    ? `about ${Math.round(near.d * 100)} cm from the ${near.id}, where the marker is`
-    : 'where the marker is';
+  return { title, hit, stroke, next, risk };
 }

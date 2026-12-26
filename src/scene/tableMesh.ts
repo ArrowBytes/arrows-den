@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { NAME } from '../name';
 import { DIAMOND_SETBACK, type LineCushion, type ArcCushion, type Table } from '../physics';
 import { clothTextures, leatherTexture, woodTexture } from './textures';
 
@@ -356,6 +357,32 @@ export function buildTable(t: Table, shadows: boolean): TableMesh {
     pearl.setMatrixAt(i, m.makeRotationZ(r ? Math.PI / 2 : 0).setPosition(x, y, top + 0.0006)),
   );
   root.add(pearl);
+
+  // Brass name plates in the end rails, readable from outside the table.
+  const plate = document.createElement('canvas');
+  plate.width = 512;
+  plate.height = 96;
+  const g = plate.getContext('2d')!;
+  g.fillStyle = '#c79a4e';
+  g.fillRect(0, 0, 512, 96);
+  g.strokeStyle = '#5b3d18';
+  g.lineWidth = 4;
+  g.strokeRect(8, 8, 496, 80);
+  g.fillStyle = '#2a1808';
+  g.font = '600 58px Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(NAME, 256, 51);
+  const plateMap = new THREE.CanvasTexture(plate);
+  plateMap.colorSpace = THREE.SRGBColorSpace;
+  plateMap.anisotropy = 8;
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateMap, metalness: 0.55, roughness: 0.36 });
+  for (const s of [-1, 1]) {
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.0338), plateMat);
+    q.rotation.z = (s * Math.PI) / 2;
+    q.position.set(s * (t.halfL + t.railWidth - 0.026), 0, top + 0.0008);
+    root.add(q);
+  }
 
   // Head string, foot spot and head spot, drawn faintly as on a real table.
   const mark = new THREE.MeshBasicMaterial({

@@ -1,4 +1,4 @@
-Low Light Billiards uses the following open-source work. Full licence texts follow.
+Arrows Den uses the following open-source work. Full licence texts follow.
 
 ========================================================================
 @fontsource-variable/inter

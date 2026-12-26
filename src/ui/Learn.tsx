@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { POCKET_NAMES, capital } from '../coach/names';
 import { DRILLS } from '../lessons/drills';
-import { LESSONS } from '../lessons/lessons';
-import { isQuestion } from '../lessons/types';
+import { TOPICS } from '../lessons/topics';
 import {
   clearProgress,
   exportProgress,
@@ -14,53 +13,41 @@ import {
 } from '../state/progress';
 import { useSession } from '../state/session';
 import {
-  again,
-  answer,
   currentItem,
   drillOf,
-  goStage,
   leaveTraining,
-  lessonOf,
   next,
   score,
   showDemo,
   startDrill,
-  startLesson,
   useTraining,
 } from '../state/training';
 import { Figure } from './Figures';
 import { IconClose } from './icons';
 import { Drawer, Section } from './Panels';
 
-export function LearnPanel() {
-  const done = useProgress((s) => s.lessons);
-  const passed = LESSONS.filter((l) => done[l.id]?.passed).length;
+/** Everything worth knowing about the game, to look up when you want it. */
+export function InfoPanel() {
   return (
-    <Drawer title="Lessons">
-      <p className="num text-[13px] text-soft">
-        {passed} of {LESSONS.length} passed. Take them in any order.
-      </p>
-      <ol className="mt-3">
-        {LESSONS.map((l, i) => {
-          const d = done[l.id];
-          return (
-            <li key={l.id}>
-              <button
-                className="flex min-h-11 w-full items-baseline gap-3 border-t border-line py-2 text-left hover:text-brass"
-                onClick={() => startLesson(l.id)}
-              >
-                <span className="num w-5 shrink-0 text-right text-[13px] text-soft">{i + 1}</span>
-                <span className="flex-1">{l.title}</span>
-                {d && (
-                  <span className={`num text-[12px] ${d.passed ? 'text-good' : 'text-soft'}`}>
-                    {d.passed ? 'Passed' : `Best ${d.best}/${d.of}`}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+    <Drawer title="Pool guide" wide>
+      {TOPICS.map((g) => (
+        <section key={g.title} className="mb-5">
+          <h3 className="font-serif text-[17px] font-medium text-brass">{g.title}</h3>
+          {g.topics.map((t) => (
+            <details key={t.id} name="guide" className="border-t border-line">
+              <summary className="min-h-11 cursor-pointer py-3 hover:text-brass">{t.title}</summary>
+              <div className="pb-4">
+                {t.figure && <Figure id={t.figure} />}
+                {t.text.map((x) => (
+                  <p key={x.slice(0, 20)} className="mt-2 leading-relaxed">
+                    {x}
+                  </p>
+                ))}
+              </div>
+            </details>
+          ))}
+        </section>
+      ))}
     </Drawer>
   );
 }
@@ -170,7 +157,7 @@ export function ProgressPanel() {
     const url = URL.createObjectURL(new Blob([exportProgress()], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `low-light-billiards-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `arrows-den-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
@@ -184,8 +171,7 @@ export function ProgressPanel() {
     <Drawer title="Progress">
       {s.n === 0 ? (
         <p className="text-soft">
-          Nothing recorded yet. Every shot lined up with a pocket is counted here, in games, lessons and
-          drills.
+          Nothing recorded yet. Every shot lined up with a pocket is counted here, in games and drills.
         </p>
       ) : (
         <>
@@ -275,14 +261,13 @@ export function ProgressPanel() {
   );
 }
 
-/** The running lesson or drill. */
+/** The running drill. */
 export function TrainingCard() {
   const q = useTraining();
   const phase = useSession((s) => s.phase);
   const demo = useSession((s) => s.demo);
-  const lesson = lessonOf(q);
   const drill = drillOf(q);
-  if (!q.kind || (phase !== 'aim' && !demo)) return null;
+  if (!drill || (phase !== 'aim' && !demo)) return null;
   if (demo)
     return (
       <p className="surface w-72 max-w-full px-3 py-2 text-[13px] text-soft">
@@ -291,78 +276,29 @@ export function TrainingCard() {
     );
   const item = currentItem(q);
   const sc = score(q);
-  const total = drill ? drill.levels[q.level]!.setups.length : (lesson?.tests.length ?? 0);
+  const total = drill.levels[q.level]!.setups.length;
   const v = q.verdict;
   const over = v && !v.goesOn;
-  const Demo = (
-    <button className="btn" onClick={() => void showDemo()} disabled={q.solving}>
-      {q.solving ? 'Setting up…' : 'Show me'}
-    </button>
-  );
   return (
     <section
-      aria-label={lesson ? 'Lesson' : 'Drill'}
-      className="surface scroll pointer-events-auto max-h-[calc(100dvh-10rem)] w-80 max-w-full p-4 text-[14px] max-sm:max-h-[38dvh] max-sm:w-full short:max-h-[calc(100dvh-7rem)] touch:short:max-h-[calc(100dvh-10rem)] short:w-72 short:p-3"
+      aria-label="Drill"
+      data-cover="side"
+      className="surface scroll pointer-events-auto max-h-[calc(100dvh-10rem)] w-80 max-w-full p-4 text-[14px] short:max-h-[calc(100dvh-7rem)] short:w-72 short:p-3 stack:max-h-[34dvh] stack:w-full touch:short:max-h-[calc(100dvh-10rem)]"
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-serif text-[19px] leading-snug font-medium">{lesson?.title ?? drill?.title}</h2>
+        <h2 className="font-serif text-[19px] leading-snug font-medium">{drill.title}</h2>
         <button className="-mt-1 -mr-1 p-1 text-soft hover:text-paper" onClick={leaveTraining}>
           <IconClose />
-          <span className="sr-only">Leave this {q.kind}</span>
+          <span className="sr-only">Leave this drill</span>
         </button>
       </div>
-      {lesson && q.stage !== 'done' && (
-        <nav aria-label="Lesson steps" className="mt-1 flex gap-3 text-[13px]">
-          {(
-            [
-              ['read', 'Read'],
-              ['guided', 'Try it'],
-              ['test', 'On your own'],
-            ] as const
-          ).map(([k, l]) => (
-            <button
-              key={k}
-              aria-current={q.stage === k ? 'step' : undefined}
-              className={`min-h-8 ${q.stage === k ? 'text-brass underline decoration-2 underline-offset-4' : 'text-soft hover:text-paper'}`}
-              onClick={() => goStage(k)}
-            >
-              {l}
-            </button>
-          ))}
-        </nav>
-      )}
-
-      {lesson && q.stage === 'read' && (
+      {q.stage === 'drill' && item && (
         <>
-          {lesson.figure && <Figure id={lesson.figure} />}
-          {lesson.text.map((t) => (
-            <p key={t.slice(0, 20)} className="mt-2 leading-relaxed">
-              {t}
-            </p>
-          ))}
-          <div className="mt-4 flex gap-2">
-            <button className="btn btn-brass" onClick={next}>
-              Try it
-            </button>
-            {Demo}
-          </div>
-        </>
-      )}
-
-      {(q.stage === 'test' || q.stage === 'drill') && (
-        <p className="num mt-1 text-[13px] text-soft">
-          {total > 1 ? `${q.i + 1} of ${total}. ` : ''}
-          {lesson ? `${sc.got} right, ${lesson.pass} needed.` : `Score ${sc.got} of ${sc.of}.`}
-        </p>
-      )}
-
-      {q.stage !== 'read' && q.stage !== 'done' && item && !isQuestion(item) && (
-        <>
+          <p className="num mt-1 text-[13px] text-soft">
+            {total > 1 ? `${q.i + 1} of ${total}. ` : ''}Score {sc.got} of {sc.of}.
+          </p>
           <p className="mt-2 text-[15px]">{item.goal.say}</p>
           {item.tip && !v && <p className="mt-1 text-[13px] text-soft">{item.tip}</p>}
-          {q.stage === 'test' && !v && q.i === 0 && (
-            <p className="mt-1 text-[13px] text-soft">No guides this time.</p>
-          )}
           <div aria-live="polite">
             {v && (
               <p className={`mt-3 text-[15px] ${v.pass ? 'text-good' : v.goesOn ? '' : 'text-foul'}`}>
@@ -378,84 +314,29 @@ export function TrainingCard() {
           <div className="mt-3 flex flex-wrap gap-2">
             {over && (
               <button className="btn btn-brass" onClick={next}>
-                {q.stage === 'guided' ? 'Continue' : q.i + 1 < total ? 'Next' : 'Finish'}
+                {q.i + 1 < total ? 'Next' : 'Finish'}
               </button>
             )}
-            {over && q.stage === 'guided' && (
-              <button className="btn" onClick={again}>
-                Try again
-              </button>
-            )}
-            {(!v || (over && !v.pass)) && !(drill && item.goal.run) && Demo}
-            {!v && q.stage === 'guided' && (
-              <button className="btn btn-quiet" onClick={next}>
-                Skip
+            {(!v || (over && !v.pass)) && !item.goal.run && (
+              <button className="btn" onClick={() => void showDemo()} disabled={q.solving}>
+                {q.solving ? 'Setting up…' : 'Show me'}
               </button>
             )}
           </div>
         </>
       )}
-
-      {q.stage === 'test' && item && isQuestion(item) && (
-        <div className="mt-2">
-          <p className="text-[15px]">{item.ask}</p>
-          <div className="mt-2 flex flex-col gap-1.5" role="group" aria-label="Answers">
-            {item.options.map((o, k) => {
-              const right = q.chosen !== null && k === item.answer;
-              const wrong = q.chosen === k && k !== item.answer;
-              return (
-                <button
-                  key={o}
-                  disabled={q.chosen !== null}
-                  className={`btn h-auto justify-start py-2 text-left disabled:opacity-100 ${right ? 'border-good text-good' : wrong ? 'text-foul line-through' : ''}`}
-                  onClick={() => answer(k)}
-                >
-                  {o}
-                </button>
-              );
-            })}
-          </div>
-          {v && (
-            <div aria-live="polite">
-              <p className="mt-2 text-[13px]">
-                {v.note} {item.why}
-              </p>
-              <button className="btn btn-brass mt-3" onClick={next}>
-                {q.i + 1 < total ? 'Next' : 'Finish'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
       {q.stage === 'done' && (
         <div className="mt-2">
-          {lesson ? (
-            <p>
-              {sc.got >= lesson.pass ? <span className="text-good">Passed</span> : 'Not passed yet'}: {sc.got}{' '}
-              of {sc.of}, {lesson.pass} needed.
-            </p>
-          ) : (
-            <p>
-              <span className="num font-serif text-[30px] leading-none">{sc.got}</span>
-              <span className="num text-soft"> of {sc.of}</span>
-              {q.record && <span className="ml-2 text-good">New best</span>}
-            </p>
-          )}
+          <p>
+            <span className="num font-serif text-[30px] leading-none">{sc.got}</span>
+            <span className="num text-soft"> of {sc.of}</span>
+            {q.record && <span className="ml-2 text-good">New best</span>}
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {lesson ? (
-              <NextLesson id={q.id} />
-            ) : (
-              <button className="btn btn-brass" onClick={() => startDrill(q.id, q.level)}>
-                Again
-              </button>
-            )}
-            {lesson && (
-              <button className="btn" onClick={() => goStage('test')}>
-                Repeat the test
-              </button>
-            )}
-            {!lesson && q.level < 2 && sc.got / sc.of >= 0.7 && (
+            <button className="btn btn-brass" onClick={() => startDrill(q.id, q.level)}>
+              Again
+            </button>
+            {q.level < 2 && sc.got / sc.of >= 0.7 && (
               <button className="btn" onClick={() => startDrill(q.id, q.level + 1)}>
                 Next level
               </button>
@@ -467,15 +348,5 @@ export function TrainingCard() {
         </div>
       )}
     </section>
-  );
-}
-
-function NextLesson({ id }: { id: string }) {
-  const i = LESSONS.findIndex((l) => l.id === id);
-  const n = LESSONS[(i + 1) % LESSONS.length]!;
-  return (
-    <button className="btn btn-brass h-auto py-2" onClick={() => startLesson(n.id)}>
-      Next: {n.title}
-    </button>
   );
 }

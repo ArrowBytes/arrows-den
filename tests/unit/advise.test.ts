@@ -31,9 +31,13 @@ const ask = (balls: BallPos[], o: Partial<CoachRequest> = {}): ReturnType<typeof
       `\n[${o.skill ?? ''} ${o.place ?? ''} ${(performance.now() - t0).toFixed(0)} ms, ${a.tried} sims]\n`,
     );
     a.shots.forEach((s, i) => {
-      const e = explain(s, P, balls, a.shots[1]);
+      const e = explain(s);
       if (i) appendFileSync(log, `  alt: ${e.title} ${s.value.toFixed(2)} ${s.chance.toFixed(2)}\n`);
-      else appendFileSync(log, `${e.title} ${e.how} ${e.why} ${e.risk} v=${s.value.toFixed(2)}\n`);
+      else
+        appendFileSync(
+          log,
+          `${e.title} ${e.hit} ${e.stroke} ${e.next} ${e.risk ?? ''} v=${s.value.toFixed(2)}\n`,
+        );
     });
   }
   return a;
@@ -126,8 +130,8 @@ describe('coach', () => {
       for (const s of a.shots) {
         expect(s.value).toBeGreaterThanOrEqual(0);
         expect(s.value).toBeLessThanOrEqual(1);
-        const e = explain(s, P, balls);
-        for (const line of [e.title, e.how, e.why, e.risk, ...e.steps.map((q) => q.text)])
+        const e = explain(s);
+        for (const line of [e.title, e.hit, e.stroke, e.next, e.risk ?? ''])
           expect(line).not.toMatch(/undefined|NaN|null| {2}/);
       }
     }

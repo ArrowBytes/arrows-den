@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fractionName, toDeg } from '../coach/aim';
 import { POCKET_NAMES } from '../coach/names';
 import { legalTargets, lowest } from '../rules';
+import { NAME } from '../name';
 import { live } from '../state/live';
 import {
   decide,
@@ -22,6 +23,7 @@ import { useAids, useSettings } from '../state/settings';
 import {
   BallIcon,
   IconGear,
+  IconInfo,
   IconKeys,
   IconMenu,
   IconPlay,
@@ -43,15 +45,6 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
   const [open, setOpen] = useState(false);
   const links = (
     <>
-      <button
-        className="btn btn-quiet"
-        onClick={() => {
-          setPanel('learn');
-          setOpen(false);
-        }}
-      >
-        Lessons
-      </button>
       <button
         className="btn btn-quiet"
         onClick={() => {
@@ -107,7 +100,7 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
     <header className="recede pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 bg-linear-to-b from-black/85 via-black/55 to-transparent p-3 pb-8 short:p-2 short:pb-4">
       <div className="pointer-events-auto flex items-center gap-1">
         <h1 className="mr-3 font-serif text-[19px] leading-none font-medium tracking-tight whitespace-nowrap max-lg:hidden">
-          Low Light Billiards
+          {NAME}
         </h1>
         <nav aria-label="Game" className="flex">
           {MODES.map(([m, label]) => (
@@ -115,7 +108,7 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
               key={m}
               aria-pressed={mode === m}
               disabled={phase === 'run'}
-              className={`btn btn-quiet px-2.5 ${mode === m ? 'text-paper underline decoration-brass decoration-2 underline-offset-8' : ''}`}
+              className={`btn btn-quiet px-2.5 whitespace-nowrap max-sm:px-1.5 ${mode === m ? 'text-paper underline decoration-brass decoration-2 underline-offset-8' : ''}`}
               onClick={() => newRack(m)}
             >
               {label}
@@ -126,7 +119,7 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
       <div className="pointer-events-auto flex items-center gap-1">
         {onCoach && (
           <button
-            className="btn border-brass/60 text-brass"
+            className="btn border-brass/60 whitespace-nowrap text-brass max-sm:px-2"
             disabled={phase !== 'aim'}
             onClick={onCoach}
             title="Coach me (C)"
@@ -134,6 +127,10 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
             Coach me
           </button>
         )}
+        <button className="btn max-sm:px-2" onClick={() => setPanel('info')} title="Pool guide (I)">
+          <IconInfo />
+          <span className="max-sm:sr-only">Info</span>
+        </button>
         <div className="hidden items-center lg:flex">{links}</div>
         <button className="btn btn-quiet px-2 lg:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>
           <IconMenu />
@@ -191,12 +188,13 @@ export function Status() {
   const all =
     game.kind === 'nine' ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
   return (
-    <div className="surface flex flex-col items-center gap-1.5 px-4 py-2 max-sm:flex-row max-sm:flex-wrap max-sm:justify-center max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-3 max-sm:py-1.5 short:py-1">
+    <div
+      data-cover="end"
+      className="surface flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 short:py-1"
+    >
       <div className="flex items-baseline gap-3 [text-shadow:0_1px_6px_#000]">
         {who && <span className="text-[13px] text-brass">{who}</span>}
-        <strong className="font-serif text-[20px] font-medium max-sm:text-[17px] short:text-[16px]">
-          {line}
-        </strong>
+        <strong className="font-serif text-[17px] font-medium short:text-[16px]">{line}</strong>
         {game.players === 2 && (
           <span className="num text-[13px] text-soft">
             {game.score[0]}–{game.score[1]}
@@ -209,7 +207,7 @@ export function Status() {
         )}
       </div>
       <div
-        className="flex flex-wrap justify-center gap-0.5 max-sm:hidden short:hidden"
+        className="flex flex-wrap justify-center gap-0.5 max-lg:hidden short:hidden"
         role="img"
         aria-label={`On the table: ${game.onTable.filter((b) => b).join(', ')}`}
       >
@@ -297,6 +295,7 @@ export function Messages() {
       <div role="status" aria-live="polite" className="contents">
         {m && (
           <p
+            data-cover="end"
             className={`surface max-w-md px-3 py-2 text-center text-[14px] ${m.tone === 'foul' ? 'text-foul' : m.tone === 'good' ? 'text-good' : ''}`}
           >
             {m.text}
@@ -304,7 +303,10 @@ export function Messages() {
         )}
       </div>
       {game?.decision && (
-        <div className="surface pointer-events-auto flex max-w-md flex-col gap-2 p-3 text-center">
+        <div
+          data-cover="end"
+          className="surface pointer-events-auto flex max-w-md flex-col gap-2 p-3 text-center"
+        >
           <p>
             {game.players === 2 && <span className="text-brass">Player {game.decision.player + 1}: </span>}
             {game.decision.prompt}
@@ -343,7 +345,7 @@ export function Readout() {
     `${Math.abs(toDeg(r)).toFixed(1)}° ${Math.abs(toDeg(r)) < 0.05 ? '' : r > 0 ? 'left' : 'right'}`;
   return (
     <div
-      className={`surface flex items-center gap-3 px-3 py-2 text-[13px] ${overhead ? 'max-sm:hidden' : ''} short:gap-2 short:px-2 short:py-1`}
+      className={`surface flex items-center gap-3 px-3 py-2 text-[13px] ${overhead ? 'stack:hidden' : ''} short:gap-2 short:px-2 short:py-1`}
     >
       {aids.fraction && (
         <>
@@ -418,7 +420,7 @@ export function Toolbar() {
     </button>
   );
   return (
-    <div className="recede surface pointer-events-auto flex items-center p-1">
+    <div data-cover="end" className="recede surface pointer-events-auto flex items-center p-1">
       <select
         aria-label="Camera"
         value={camera}
@@ -492,7 +494,7 @@ export function Hint() {
   const breaking = useSession((s) => s.game?.phase === 'break');
   if (seen || busy || phase !== 'aim') return null;
   return (
-    <p className="surface max-w-sm px-3 py-2 text-center text-[14px] max-sm:mx-auto">
+    <p data-cover="end" className="surface px-3 py-2 text-center text-[14px] stack:mx-auto">
       {breaking
         ? 'Drag to aim, then press Shoot to break.'
         : 'Tap a ball to aim at it, then drag. When the orange line runs into a pocket, shoot.'}

@@ -22,13 +22,22 @@
 
 **Teaching**
 
-- The target pocket is inferred from the aim: the pocket the object ball is heading for, within about 3 degrees. Lessons and drills name it themselves.
+- The target pocket is inferred from the aim: the pocket the object ball is heading for, within about 3 degrees. Drills name it themselves.
 - Skill levels are spreads of aim, speed and tip position. They were set so that success rates look sensible against the measured margins of error.
 - The coach plays each option many times with your skill level. A made ball is worth half a point plus up to another half for the position it leaves; misses count by what they leave your opponent.
-- Lessons and drills are data. The engine finds the exact aim for each demonstration, and a test proves that every shot can be made with default settings.
+- Drills are data. The engine finds the exact aim for each demonstration, and a test proves that every shot can be made with default settings.
 - Unaided attempts hide all guides and show the correct line afterwards.
 
 **Interface**
 
 - A mouse or touch press gives keyboard focus back to the table, so Space always shoots. Keyboard users keep normal focus.
 - A new version waits for you to press Reload. It never interrupts a rack.
+
+## After the first release
+
+- The place is called Arrows Den. Saved settings and progress keep their old storage keys, so nobody loses anything.
+- The default view is a person standing behind the shot. The controls report the space they take and the camera frames the whole table in what is left; where a wall or a narrow screen makes that impossible it steps round toward the end of the table. A browser test checks all six pockets at 48 cue-ball and aim combinations on each screen size.
+- Windows taller than they are wide use the phone layout, with the controls under the table.
+- The coach is one card: what went wrong last time, the ghost ball for this shot, and the next ball. It sets tip and speed but leaves the aim to the player until asked. The automatic review after every shot is gone.
+- Lessons were replaced by a pool guide to look things up in. Their text and drawings were kept; exercises and tests were removed. Drills stay.
+- The people in the lounge are drawn at 30 pictures a second and hold still with reduced motion or on the lowest quality.

@@ -18,6 +18,12 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 }, ...gpu } },
+    // A window taller than it is wide, as when the browser sits beside something else.
+    {
+      name: 'tall',
+      use: { viewport: { width: 740, height: 930 }, ...gpu },
+      grep: /whole table|accessibility/,
+    },
     { name: 'phone', use: { ...devices['Pixel 7'], ...gpu } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] }, grep: /@webkit/ },
   ],

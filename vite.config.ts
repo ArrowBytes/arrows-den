@@ -12,8 +12,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Low Light Billiards',
-        short_name: 'Low Light',
+        name: 'Arrows Den',
+        short_name: 'Arrows Den',
         description: 'A free 3D pool trainer with accurate physics.',
         display: 'fullscreen',
         orientation: 'any',

@@ -38,7 +38,7 @@ import { useSettings, world } from './settings';
 export type Mode = 'nine' | 'eight' | 'practice';
 export type CameraMode = 'cue' | 'standing' | 'orbit' | 'top' | 'follow';
 export type Phase = 'aim' | 'run' | 'replay';
-export type Panel = 'none' | 'settings' | 'learn' | 'drills' | 'progress' | 'layouts' | 'shortcuts' | 'menu';
+export type Panel = 'none' | 'settings' | 'info' | 'drills' | 'progress' | 'layouts' | 'shortcuts' | 'menu';
 
 export interface ShotInput {
   aim: number;
@@ -94,11 +94,11 @@ export interface Session {
   readout: Preview | null;
   /** A demonstration is playing: the table returns to how it was afterwards. */
   demo: boolean;
-  /** A lesson or drill owns the table. */
+  /** A drill owns the table. */
   training: boolean;
   /** Why shooting is paused, or null. */
   hold: string | null;
-  /** The pot a lesson or drill asks for; otherwise it is inferred from the aim. */
+  /** The pot a drill asks for; otherwise it is inferred from the aim. */
   asked: { ball: number; pocket: number } | null;
   /** Retry shows the ideal line on top of the player's own. */
   idealAim: number | null;
@@ -124,7 +124,7 @@ export const useSession = create<Session>(() => ({
   elevation: { min: 0, blocker: 'none' },
   locked: false,
   phase: 'aim',
-  camera: 'cue',
+  camera: 'standing',
   panel: 'none',
   message: null,
   last: null,
@@ -141,7 +141,7 @@ export const useSession = create<Session>(() => ({
 const get = useSession.getState;
 const set = useSession.setState;
 
-/** Called after every finished shot; lessons and drills register here. Return true to take over the layout. */
+/** Called after every finished shot; drills register here. Return true to take over the layout. */
 type ShotHook = (r: ShotRecord) => boolean;
 let shotHook: ShotHook | null = null;
 export const setShotHook = (h: ShotHook | null): void => {
@@ -149,7 +149,7 @@ export const setShotHook = (h: ShotHook | null): void => {
 };
 
 let leaveHook: (() => void) | null = null;
-/** Called when the player leaves a lesson or drill for another table. */
+/** Called when the player leaves a drill for another table. */
 export const setLeaveHook = (h: (() => void) | null): void => {
   leaveHook = h;
 };
@@ -280,7 +280,7 @@ export function newRack(mode: Mode = get().mode, players = useSettings.getState(
   markOrigin();
 }
 
-/** Replace the layout in free practice (or for lessons and drills). */
+/** Replace the layout in free practice (or for drills). */
 export function setLayout(balls: readonly BallPos[], input: Partial<ShotInput> = {}, training = false): void {
   if (!training) leaveHook?.();
   const { p, table } = world();

@@ -14,6 +14,17 @@ export interface CameraContext {
 export const toScene = (x: number, y: number, z: number, out = new THREE.Vector3()): THREE.Vector3 =>
   out.set(x, z, -y);
 
+export interface Inset {
+  l: number;
+  r: number;
+  t: number;
+  b: number;
+}
+/** Where a player can stand: clear of the walls, the bar stools and the people on the banquette. */
+const ROOM = { x0: -3.65, x1: 2.7, y0: -2.55, y1: 1.95 };
+/** Eye height above the cloth of someone standing: about 1.75 m from the floor. */
+const EYE = 0.97;
+
 /** Computes where the camera wants to be for each mode and glides there. */
 export class CameraRig {
   readonly camera = new THREE.PerspectiveCamera(46, 1, 0.02, 40);
@@ -31,12 +42,11 @@ export class CameraRig {
   private readonly wantUp = new THREE.Vector3();
   private fov = 46;
   private started = false;
-  private appliedCover = '';
+  private applied = '';
   aspect = 1.6;
-  /** Share of the screen height hidden by controls at the bottom; the view is centred above it. */
-  covered = 0;
-  /** Share of the width taken by the shot console; the overhead view is fitted beside it. */
-  side = 0;
+  /** Shares of the screen taken by controls along each edge. The table is framed in what is left. */
+  readonly inset: Inset = { l: 0, r: 0, t: 0, b: 0 };
+  private readonly eased: Inset = { l: 0, r: 0, t: 0, b: 0 };
 
   constructor(private readonly table: Table) {}
 
@@ -57,7 +67,103 @@ export class CameraRig {
     this.zoom[mode] = Math.max(0.45, Math.min(2.2, this.zoom[mode] * f));
   }
 
+  /**
+   * Turn the head until the whole table sits in the middle of the free part of the screen. Returns the tangent of
+   * half the field of view that needs, or infinity when part of the table is behind the viewer.
+   */
+  private frame(x: number, y: number, z: number, w: number, h: number): number {
+    const ox = this.table.halfL + this.table.railWidth;
+    const oy = this.table.halfW + this.table.railWidth;
+    let yaw = Math.atan2(-y, -x);
+    let pitch = Math.atan2(-z, Math.hypot(x, y));
+    let need = Infinity;
+    for (let k = 0; k < 7; k++) {
+      const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const px of [-ox, ox])
+        for (const py of [-oy, oy]) {
+          const dx = px - x;
+          const dy = py - y;
+          const dz = 0.04 - z;
+          const flat = dx * cy + dy * sy;
+          const f = flat * cp + dz * sp;
+          if (f < 0.12) return Infinity;
+          const u = (dx * sy - dy * cy) / f;
+          const v = (dz * cp - flat * sp) / f;
+          x0 = Math.min(x0, u);
+          x1 = Math.max(x1, u);
+          y0 = Math.min(y0, v);
+          y1 = Math.max(y1, v);
+        }
+      need = Math.max((x1 - x0) / 2 / (this.aspect * w), (y1 - y0) / 2 / h);
+      yaw -= Math.atan((x0 + x1) / 2);
+      pitch += Math.atan((y0 + y1) / 2);
+    }
+    this.gaze = [yaw, pitch];
+    return need;
+  }
+  private gaze: [number, number] = [0, 0];
+
+  /** The table end this player steps toward: -1 foot, 1 head. Kept while aiming near straight across. */
+  private end = 1;
+
+  /**
+   * Stand behind the shot, far enough back to take in the whole table. Where the wall or a narrow screen makes that
+   * impossible, step round toward the end of the table, no further than needed. Returns the field of view.
+   */
+  private stand(cue: { x: number; y: number }, dir: number, zoom: number, w: number, h: number): number {
+    const out = (p: number, d: number, lo: number, hi: number): number =>
+      d > 1e-6 ? (p - lo) / d : d < -1e-6 ? (p - hi) / d : Infinity;
+    const z = EYE + this.lookUp * 0.5;
+    const comfy = Math.tan((45 * Math.PI) / 360);
+    const most = Math.tan((72 * Math.PI) / 360);
+    if (Math.abs(Math.cos(dir)) > 0.25) this.end = Math.sign(Math.cos(dir));
+    const turn = Math.atan2(-Math.sin(dir) * this.end, Math.cos(dir) * this.end);
+    /** From straight behind the shot (0) to square at the table's end, on its centre line (1). */
+    const at = (step: number, back: number | null): number => {
+      const a = dir + turn * step;
+      const [cx, cy] = [Math.cos(a), Math.sin(a)];
+      const y = cue.y * (1 - step);
+      const far = Math.max(0.5, Math.min(out(cue.x, cx, ROOM.x0, ROOM.x1), out(y, cy, ROOM.y0, ROOM.y1)));
+      const d = back === null ? far : 0.9 + (far - 0.9) * back;
+      toScene(cue.x - cx * d, y - cy * d, z, this.wantPos);
+      return this.frame(cue.x - cx * d, y - cy * d, z, w, h);
+    };
+    /** Smallest value for which `need` is within `limit`, given that 1 is. */
+    const least = (need: (v: number) => number, limit: number): number => {
+      let [lo, hi] = [0, 1];
+      for (let k = 0; k < 12; k++) {
+        const mid = (lo + hi) / 2;
+        if (need(mid) > limit) lo = mid;
+        else hi = mid;
+      }
+      return need(hi);
+    };
+    let t = at(0, null);
+    if (t < comfy) t = least((b) => at(0, b), comfy);
+    else if (t > most) {
+      const square = at(1, null);
+      t = square < most ? least((v) => at(v, null), most) : square;
+    }
+    const [yaw, pitch] = this.gaze;
+    const v = toScene(Math.cos(yaw) * Math.cos(pitch), Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch));
+    this.wantTarget.copy(this.wantPos).addScaledVector(v, 2);
+    return Math.min(125, (Math.atan(Math.min(t, 9) * zoom * 1.03) * 360) / Math.PI);
+  }
+
   update(mode: CameraMode, c: CameraContext, dt: number): boolean {
+    const k = c.instant || !this.started ? 1 : 1 - Math.exp(-dt * 5.5);
+    // Panels coming and going shift the picture gently, whatever else is happening.
+    const slide = this.started && dt > 0 ? 1 - Math.exp(-dt * 7) : 1;
+    let sliding = 0;
+    const e = this.eased;
+    for (const q of ['l', 'r', 't', 'b'] as const) {
+      const d = this.inset[q] - e[q];
+      e[q] = Math.abs(d) < 2e-4 ? this.inset[q] : e[q] + d * slide;
+      sliding += Math.abs(this.inset[q] - e[q]);
+    }
+    const freeW = Math.max(0.3, 1 - e.l - e.r);
+    const freeH = Math.max(0.3, 1 - e.t - e.b);
     const portrait = this.aspect < 1;
     const z = this.zoom[mode];
     this.wantUp.set(0, 1, 0);
@@ -66,8 +172,11 @@ export class CameraRig {
     const cx = Math.cos(dir);
     const cy = Math.sin(dir);
     const { cue } = c;
-    const view = c.running && (mode === 'cue' || mode === 'standing') ? 'watch' : mode;
-    switch (view) {
+    const full = mode === 'standing' || (mode === 'cue' && c.running);
+    switch (full ? 'standing' : mode) {
+      case 'standing':
+        fov = this.stand(cue, dir, z, freeW, freeH);
+        break;
       case 'cue': {
         // Chin over the cue: about 30 cm above the cloth, half a metre behind the ball.
         const d = 0.62 * z;
@@ -75,27 +184,8 @@ export class CameraRig {
         toScene(cue.x + cx * 0.75, cue.y + cy * 0.75, 0.0 - this.lookUp * 0.1, this.wantTarget);
         break;
       }
-      case 'standing': {
-        const d = 1.25 * z;
-        toScene(cue.x - cx * d, cue.y - cy * d, 0.72 * z + 0.12 + this.lookUp * 0.5, this.wantPos);
-        toScene(cue.x + cx * 0.7, cue.y + cy * 0.7, 0, this.wantTarget);
-        break;
-      }
-      case 'watch': {
-        // Straighten up behind the shot far enough to see where everything goes.
-        const px = cue.x - Math.cos(c.aim) * 1.15;
-        const py = cue.y - Math.sin(c.aim) * 1.15;
-        toScene(px, py, 0.88, this.wantPos);
-        toScene(
-          cue.x * 0.35 + Math.cos(c.aim) * 0.35,
-          cue.y * 0.35 + Math.sin(c.aim) * 0.25,
-          0,
-          this.wantTarget,
-        );
-        break;
-      }
       case 'orbit': {
-        const d = (portrait ? 3.1 : 2.35) * z;
+        const d = ((portrait ? 3.1 : 2.35) * z) / Math.max(0.6, Math.min(freeW, freeH + 0.1));
         toScene(
           -Math.cos(this.yaw) * Math.cos(this.pitch) * d,
           -Math.sin(this.yaw) * Math.cos(this.pitch) * d,
@@ -110,14 +200,14 @@ export class CameraRig {
         const half = Math.tan((fov * Math.PI) / 360);
         const L = this.table.L + 0.42;
         const W = this.table.W + 0.42;
-        // Long side across the screen in landscape, up the screen in portrait.
-        const h = portrait
-          ? Math.max(L / 2 / half / (1 - this.covered - 0.06), W / 2 / (half * this.aspect))
-          : Math.max(W / 2 / half, L / 2 / (half * this.aspect * (1 - this.side)));
-        this.wantPos.set(0, h * (this.side ? 1.04 : 1.12) * z, 0);
-        this.wantTarget.set(0, 0, 0);
-        if (portrait) this.wantUp.set(1, 0, 0);
+        // Long side along the longer side of the free space.
+        const tall = this.aspect * freeW < freeH;
+        const [across, up] = tall ? [W, L] : [L, W];
+        const h = Math.max(up / 2 / (half * freeH), across / 2 / (half * this.aspect * freeW));
+        this.wantPos.set(0, h * 1.03 * z, 0);
+        if (tall) this.wantUp.set(1, 0, 0);
         else this.wantUp.set(0, 0, -1);
+        this.wantTarget.set(0, 0, 0);
         break;
       }
       case 'follow': {
@@ -137,7 +227,6 @@ export class CameraRig {
       this.wantPos.x = THREE.MathUtils.clamp(this.wantPos.x, -3.75, 3.4);
       this.wantPos.z = THREE.MathUtils.clamp(this.wantPos.z, -2.6, 2.75);
     }
-    const k = c.instant || !this.started ? 1 : 1 - Math.exp(-dt * 5.5);
     this.started = true;
     const before =
       this.pos.distanceTo(this.wantPos) +
@@ -153,27 +242,22 @@ export class CameraRig {
       this.target.copy(this.wantTarget);
     }
     const cam = this.camera;
-    const side = mode === 'top' && !portrait ? this.side : 0;
-    const cover = `${this.covered}|${side}`;
     cam.position.copy(this.pos);
     cam.up.copy(this.up);
     cam.lookAt(this.target);
-    if (cam.fov !== this.fov || cam.aspect !== this.aspect || cover !== this.appliedCover) {
-      this.appliedCover = cover;
-      if (this.covered > 0 || side > 0)
-        cam.setViewOffset(
-          1000 * this.aspect,
-          1000,
-          side * 500 * this.aspect,
-          this.covered * 500,
-          1000 * this.aspect,
-          1000,
-        );
+    // Down the cue the far wall may run under the header; everywhere else the table keeps clear of it.
+    const right = (e.l - e.r) / 2;
+    const down = ((mode === 'cue' && !c.running ? 0 : e.t) - e.b) / 2;
+    const now = `${right.toFixed(5)}|${down.toFixed(5)}`;
+    if (cam.fov !== this.fov || cam.aspect !== this.aspect || now !== this.applied) {
+      this.applied = now;
+      const w = 1000 * this.aspect;
+      if (right || down) cam.setViewOffset(w, 1000, -right * w, -down * 1000, w, 1000);
       else cam.clearViewOffset();
       cam.fov = this.fov;
       cam.aspect = this.aspect;
       cam.updateProjectionMatrix();
     }
-    return before >= 1e-4;
+    return before >= 1e-4 || sliding > 0;
   }
 }

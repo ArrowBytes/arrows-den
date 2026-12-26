@@ -30,6 +30,7 @@ export const SHORTCUTS: [string, string][] = [
   ['B', 'Move the cue ball with the arrows; B again to finish'],
   ['1 to 5', 'Cameras: cue, standing, orbit, overhead, follow'],
   ['C', 'Coach me'],
+  ['I', 'Pool guide'],
   ['U / R', 'Undo, or retry the last shot'],
   ['P', 'Replay the last shot'],
   ['N', 'New rack'],
@@ -98,6 +99,7 @@ export function useKeys(onCoach: () => void): void {
         r: () => retry(),
         p: () => startReplay(),
         n: () => s.phase === 'aim' && !s.training && newRack(),
+        i: () => setPanel('info'),
         '?': () => setPanel('shortcuts'),
       };
       if (/^[1-5]$/.test(k)) setCamera(CAMERA_ORDER[+k - 1]!);

@@ -1,4 +1,4 @@
-# Low Light Billiards
+# Arrows Den
 
 A free 3D pool trainer that runs in the browser. It teaches aiming, shot choice, cue-ball control and practice on an accurate simulation of a 9-foot table. It plays 9-ball, 8-ball and free practice.
 
@@ -19,7 +19,7 @@ npm run dev
 npm test
 ```
 
-runs the physics, rules, coach and lesson tests, including random-play property tests.
+runs the physics, rules, coach, guide and drill tests, including random-play property tests.
 
 ```bash
 npx playwright install chromium webkit
@@ -67,8 +67,8 @@ Wrangler asks you to log in and to name the project the first time.
 | `src/physics`              | The simulation. No browser or 3D code              |
 | `src/rules`                | 9-ball and 8-ball                                  |
 | `src/coach`                | Shot finding, scoring, explanations, shot analysis |
-| `src/lessons`              | 22 lessons and 13 drills, as data                  |
-| `src/scene`                | Table, balls, room, cameras, sound                 |
+| `src/lessons`              | The pool guide and 13 drills, as data              |
+| `src/scene`                | Table, balls, room, people, cameras, sound         |
 | `src/ui`                   | Panels and controls                                |
 | `src/state`, `src/workers` | Shared state, saved data, background work          |
 | `tests`                    | Unit, property and browser tests                   |

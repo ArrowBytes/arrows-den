@@ -28,6 +28,13 @@
   /* Phones held sideways: short, whatever their width. */
   --breakpoint-xs: 26rem;
 }
+/* Controls go under the table on phones and in any window taller than it is wide. Same query as STACKED. */
+@custom-variant stack {
+  @media (max-width: 639px), (max-aspect-ratio: 1/1) {
+    @slot;
+  }
+}
+@custom-variant wide (@media (min-width: 640px) and (min-aspect-ratio: 1001/1000));
 @custom-variant short (@media (max-height: 520px));
 @custom-variant tall (@media (min-height: 521px));
 @custom-variant touch (@media (pointer: coarse));

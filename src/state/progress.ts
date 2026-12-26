@@ -30,6 +30,7 @@ export type SavedShot = z.infer<typeof ShotSchema>;
 export const ProgressSchema = z.object({
   version: z.literal(1),
   shots: z.array(ShotSchema).max(4000),
+  /** From when the site had lessons; kept so that older files still load. */
   lessons: z.record(z.string().max(40), z.object({ passed: z.boolean(), best: num, of: num, at: num })),
   drills: z.record(z.string().max(60), z.object({ best: num, of: num, plays: num, at: num })),
 });
@@ -80,16 +81,6 @@ export function recordShot(a: ShotAnalysis, rec: ShotRecord): void {
 export const startProgress = (): (() => void) =>
   onAnalysis((a: ShotAnalysis, s: Session) => s.last && recordShot(a, s.last));
 
-export function saveLesson(id: string, best: number, of: number, passed: boolean): void {
-  const old = useProgress.getState().lessons[id];
-  useProgress.setState((q) => ({
-    lessons: {
-      ...q.lessons,
-      [id]: { passed: passed || !!old?.passed, best: Math.max(best, old?.best ?? 0), of, at: Date.now() },
-    },
-  }));
-  persist();
-}
 /** Returns true for a new personal best. */
 export function saveDrill(key: string, score: number, of: number): boolean {
   const old = useProgress.getState().drills[key];
@@ -108,7 +99,7 @@ export const exportProgress = (): string =>
 export function importProgress(text: string): string | null {
   try {
     const r = ProgressSchema.safeParse(JSON.parse(text));
-    if (!r.success) return 'That file is not a Low Light Billiards progress file.';
+    if (!r.success) return 'That file is not an Arrows Den progress file.';
     useProgress.setState(r.data);
     persist();
     return null;

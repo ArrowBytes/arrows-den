@@ -90,16 +90,8 @@ export const useSettings = create<SettingsStore>((set) => ({
 
 useSettings.subscribe((s) => save('settings', SettingsSchema.parse(s)));
 
-/** Lessons borrow the guides without touching what the player chose. */
-export const useAidOverride = create<{ value: { preset: AssistPreset; aids: Aids } | null }>(() => ({
-  value: null,
-}));
-export const activeAids = (): { preset: AssistPreset; aids: Aids } =>
-  useAidOverride.getState().value ?? useSettings.getState();
-export const useAids = (): { preset: AssistPreset; aids: Aids } => {
-  const own = useSettings();
-  return useAidOverride((s) => s.value) ?? own;
-};
+export const activeAids = (): { preset: AssistPreset; aids: Aids } => useSettings.getState();
+export const useAids = (): { preset: AssistPreset; aids: Aids } => useSettings();
 
 export interface World {
   p: PhysicsParams;
@@ -136,3 +128,6 @@ export const reducedMotion = (): boolean => {
 /** Speed in the user's unit, from m/s. */
 export const showSpeed = (ms: number, units: Settings['units']): string =>
   units === 'mph' ? `${(ms / 0.44704).toFixed(1)} mph` : `${(ms * 3.6).toFixed(1)} km/h`;
+
+/** Controls under the table instead of beside it. The `stack` variant in styles.css uses the same query. */
+export const STACKED = '(max-width: 639px), (max-aspect-ratio: 1/1)';

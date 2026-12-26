@@ -1,9 +1,9 @@
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DRILLS, GHOST } from '../../src/lessons/drills';
-import { LESSONS } from '../../src/lessons/lessons';
+import { TOPICS } from '../../src/lessons/topics';
 import { solveSetup, toBalls } from '../../src/lessons/judge';
-import { isQuestion, type Setup } from '../../src/lessons/types';
+import { type Setup } from '../../src/lessons/types';
 import { isLegalSpot } from '../../src/state/layouts';
 import { P, T } from '../helpers';
 
@@ -24,21 +24,13 @@ export function check(name: string, s: Setup): void {
   if (!log) expect(q, `${name} has no solution`).not.toBeNull();
 }
 
-describe('lessons', () => {
-  it('covers the 22 subjects with sane questions', () => {
-    expect(LESSONS).toHaveLength(22);
-    expect(new Set(LESSONS.map((l) => l.id)).size).toBe(22);
-    for (const l of LESSONS) {
-      expect(l.pass).toBeLessThanOrEqual(l.tests.length);
-      for (const q of l.tests) if (isQuestion(q)) expect(q.options[q.answer]).toBeTruthy();
-    }
+describe('pool guide', () => {
+  it('has unique topics that all say something', () => {
+    const all = TOPICS.flatMap((g) => g.topics);
+    expect(all).toHaveLength(26);
+    expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
+    for (const t of all) for (const x of t.text) expect(x.length, t.id).toBeGreaterThan(40);
   });
-  for (const l of LESSONS)
-    it.concurrent(`${l.title}: every shot can be made`, () => {
-      check(`${l.id} demo`, l.demo);
-      check(`${l.id} guided`, l.guided);
-      l.tests.forEach((q, i) => !isQuestion(q) && check(`${l.id} ${i + 1}`, q));
-    });
 });
 
 describe('drills', () => {

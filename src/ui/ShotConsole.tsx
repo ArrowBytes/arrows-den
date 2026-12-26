@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent as RPE } from 're
 import { MISCUE_START, MPH, TIP_UNIT, miscueRisk, speedLabel, type CueKind } from '../physics';
 import { live } from '../state/live';
 import { currentShot, setInput, shoot, shotBlocked, useSession } from '../state/session';
-import { showSpeed, useSettings } from '../state/settings';
+import { showSpeed, STACKED, useSettings } from '../state/settings';
 import { IconLock } from './icons';
 
 const MAX = { playing: 9, jump: 9, break: 12 };
@@ -275,7 +275,7 @@ export function ShotConsole() {
   const blocked = useSession(shotBlocked);
   const [more, setMore] = useState(true);
   useEffect(() => {
-    if (matchMedia('(max-width: 640px), (max-height: 520px)').matches) setMore(false);
+    if (matchMedia(`${STACKED}, (max-height: 520px)`).matches) setMore(false);
   }, []);
   const min = useSession((s) => s.elevation.min);
   const elev = useSession((s) => s.input.elevation);
@@ -285,9 +285,10 @@ export function ShotConsole() {
   return (
     <section
       aria-label="Shot controls"
-      className="surface pointer-events-auto flex w-60 flex-col gap-3 p-3 max-sm:w-full max-sm:flex-row max-sm:items-center short:w-60 short:gap-1 short:p-2"
+      data-cover="side"
+      className="surface pointer-events-auto flex w-60 flex-col gap-3 p-3 stack:w-full stack:flex-row stack:items-center short:w-60 short:gap-1 short:p-2"
     >
-      <div className="max-sm:w-28 max-sm:shrink-0 short:hidden">
+      <div className="stack:w-28 stack:shrink-0 short:hidden">
         <TipPad />
       </div>
       <div className="hidden short:block">
@@ -295,12 +296,12 @@ export function ShotConsole() {
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3 short:gap-1">
         {(more || elevated) && (
-          <div className="max-sm:hidden short:hidden">
+          <div className="stack:hidden short:hidden">
             <ElevationControl />
           </div>
         )}
         {steep && (
-          <div className="sm:tall:hidden">
+          <div className="wide:tall:hidden">
             <ElevationControl />
           </div>
         )}
@@ -316,7 +317,7 @@ export function ShotConsole() {
             <option value="break">Break</option>
           </select>
           <button
-            className={`btn btn-quiet px-2 sm:tall:hidden ${steep ? 'on' : ''}`}
+            className={`btn btn-quiet px-2 wide:tall:hidden ${steep ? 'on' : ''}`}
             aria-expanded={steep}
             aria-label={`Cue angle ${deg(Math.max(min, elev)).toFixed(0)} degrees`}
             onClick={() => setSteep(!steep)}
