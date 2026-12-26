@@ -1,5 +1,7 @@
 # Arrows Den
 
+**Play it: [arrows-den.pages.dev](https://arrows-den.pages.dev)**
+
 A free 3D pool trainer that runs in the browser. It teaches aiming, shot choice, cue-ball control and practice on an accurate simulation of a 9-foot table. It plays 9-ball, 8-ball and free practice.
 
 There is no account, server, tracking or advertising. Everything you do stays in your browser.
