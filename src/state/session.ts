@@ -38,7 +38,7 @@ import { useSettings, world } from './settings';
 export type Mode = 'nine' | 'eight' | 'practice';
 export type CameraMode = 'cue' | 'standing' | 'orbit' | 'top' | 'follow';
 export type Phase = 'aim' | 'run' | 'replay';
-export type Panel = 'none' | 'settings' | 'info' | 'drills' | 'progress' | 'layouts' | 'shortcuts' | 'menu';
+export type Panel = 'none' | 'settings' | 'info' | 'layouts' | 'shortcuts' | 'menu';
 
 export interface ShotInput {
   aim: number;
@@ -92,14 +92,6 @@ export interface Session {
   replaySpeed: number;
   /** Numbers for the read-outs, refreshed at a modest rate from the scene. */
   readout: Preview | null;
-  /** A demonstration is playing: the table returns to how it was afterwards. */
-  demo: boolean;
-  /** A drill owns the table. */
-  training: boolean;
-  /** Why shooting is paused, or null. */
-  hold: string | null;
-  /** The pot a drill asks for; otherwise it is inferred from the aim. */
-  asked: { ball: number; pocket: number } | null;
   /** Retry shows the ideal line on top of the player's own. */
   idealAim: number | null;
 }
@@ -133,26 +125,9 @@ export const useSession = create<Session>(() => ({
   replaySpeed: 1,
   readout: null,
   idealAim: null,
-  demo: false,
-  training: false,
-  hold: null,
-  asked: null,
 }));
 const get = useSession.getState;
 const set = useSession.setState;
-
-/** Called after every finished shot; drills register here. Return true to take over the layout. */
-type ShotHook = (r: ShotRecord) => boolean;
-let shotHook: ShotHook | null = null;
-export const setShotHook = (h: ShotHook | null): void => {
-  shotHook = h;
-};
-
-let leaveHook: (() => void) | null = null;
-/** Called when the player leaves a drill for another table. */
-export const setLeaveHook = (h: (() => void) | null): void => {
-  leaveHook = h;
-};
 
 export const cueBall = (balls: readonly BallPos[]): BallPos | undefined => balls.find((b) => b.id === 0);
 
@@ -230,7 +205,6 @@ const PLAY_INPUT = { a: 0, b: 0, elevation: 0, speed: 2.2, cue: 'playing' as con
 const BREAK_INPUT = { a: 0, b: 0, elevation: 0, speed: 8.6, cue: 'break' as const };
 
 export function newRack(mode: Mode = get().mode, players = useSettings.getState().players): void {
-  leaveHook?.();
   const { p, table } = world();
   const st = useSettings.getState();
   const old = get().game;
@@ -262,8 +236,6 @@ export function newRack(mode: Mode = get().mode, players = useSettings.getState(
   set({
     mode,
     game,
-    training: false,
-    hold: null,
     balls: [cue, ...balls],
     placing: breakShot,
     phase: 'aim',
@@ -280,16 +252,13 @@ export function newRack(mode: Mode = get().mode, players = useSettings.getState(
   markOrigin();
 }
 
-/** Replace the layout in free practice (or for drills). */
-export function setLayout(balls: readonly BallPos[], input: Partial<ShotInput> = {}, training = false): void {
-  if (!training) leaveHook?.();
+/** Replace the layout in free practice. */
+export function setLayout(balls: readonly BallPos[], input: Partial<ShotInput> = {}): void {
   const { p, table } = world();
   undoStack.length = 0;
   set({
     mode: 'practice',
     game: null,
-    training,
-    hold: null,
     balls: sanitize(balls, table, p),
     placing: false,
     phase: 'aim',
@@ -312,7 +281,7 @@ export function handLimit(s: Session = get()): number {
 }
 
 export const canMove = (id: number, s: Session = get()): boolean =>
-  s.phase === 'aim' && ((s.mode === 'practice' && !s.training) || (id === 0 && s.placing));
+  s.phase === 'aim' && (s.mode === 'practice' || (id === 0 && s.placing));
 
 export function moveBall(id: number, x: number, y: number): boolean {
   const s = get();
@@ -327,7 +296,7 @@ export function moveBall(id: number, x: number, y: number): boolean {
 
 export function addBall(id: number): void {
   const s = get();
-  if (s.mode !== 'practice' || s.training || s.balls.some((b) => b.id === id)) return;
+  if (s.mode !== 'practice' || s.balls.some((b) => b.id === id)) return;
   const { p, table } = world();
   const spot = nearestLegal(id === 0 ? table.headX : table.footX, 0, id, s.balls, table, p);
   if (spot) set({ balls: [...s.balls, { id, ...spot }] });
@@ -335,7 +304,7 @@ export function addBall(id: number): void {
 
 export function removeBall(id: number): void {
   const s = get();
-  if (s.mode === 'practice' && !s.training && id !== 0) set({ balls: s.balls.filter((b) => b.id !== id) });
+  if (s.mode === 'practice' && id !== 0) set({ balls: s.balls.filter((b) => b.id !== id) });
 }
 
 export function setCall(call: Call | null): void {
@@ -351,7 +320,6 @@ export function togglePushOut(): void {
 /** Reason the shot cannot be played yet, or null. */
 export function shotBlocked(s: Session = get()): string | null {
   if (s.phase !== 'aim') return 'Wait for the balls to stop.';
-  if (s.hold) return s.hold;
   if (!cueBall(s.balls)) return 'Place the cue ball first.';
   if (s.game?.decision) return 'Choose an option first.';
   if (s.game?.phase === 'over') return 'The rack is over. Start a new one.';
@@ -361,7 +329,6 @@ export function shotBlocked(s: Session = get()): string | null {
 
 /** The pocket the player most plausibly meant: the called one, else where the preview sends the ball. */
 function inferTarget(s: Session, q: Preview): ShotRecord['target'] {
-  if (s.asked) return s.asked;
   if (s.game?.kind === 'eight' && s.game.call && s.game.call !== 'safety') return s.game.call;
   if (!q.contact) return null;
   if (q.pocket !== null) return { ball: q.contact.ball, pocket: q.pocket };
@@ -412,67 +379,11 @@ export function shoot(speed?: number): boolean {
   return true;
 }
 
-let beforeDemo: (Snapshot & { last: ShotRecord | null; idealAim: number | null; done?: () => void }) | null =
-  null;
-
-/** Play a shot for the player to watch. Nothing is scored and the table is put back afterwards. */
-export function demonstrate(
-  input: ShotInput,
-  balls: readonly BallPos[] = get().balls,
-  done?: () => void,
-): void {
-  const s = get();
-  if (s.phase !== 'aim') return;
-  const { p, table } = world();
-  beforeDemo = {
-    balls: s.balls,
-    input: s.input,
-    mode: s.mode,
-    game: s.game,
-    placing: s.placing,
-    last: s.last,
-    idealAim: s.idealAim,
-    done,
-  };
-  const start = [...balls];
-  set({ balls: start });
-  const shot = currentShot({ ...s, input, elevation: withElevation(start, input) });
-  const result = simulate(start, shot, table, p, { record: true });
-  const facts = extractFacts(start, result, table, p);
-  set({
-    phase: 'run',
-    demo: true,
-    message: null,
-    last: { start, input, shot, result, facts, mode: s.mode, game: s.game, foul: null, target: null },
-  });
-}
-
-function endDemo(): void {
-  const q = beforeDemo!;
-  beforeDemo = null;
-  set({
-    phase: 'aim',
-    demo: false,
-    balls: q.balls,
-    input: q.input,
-    last: q.last,
-    idealAim: q.idealAim,
-    placing: q.placing,
-    elevation: withElevation(q.balls, q.input),
-    readout: null,
-  });
-  q.done?.();
-}
-
 /** Called by the scene when playback of a live shot reaches the end. */
 export function finishShot(): void {
   const s = get();
   const rec = s.last;
   if (s.phase !== 'run' || !rec) return;
-  if (s.demo) {
-    endDemo();
-    return;
-  }
   const { p, table } = world();
   const { facts } = rec;
   let balls: BallPos[] = rec.result.balls.filter((b) => b.s === 0).map((b) => ({ id: b.id, x: b.x, y: b.y }));
@@ -522,7 +433,6 @@ export function finishShot(): void {
     input: { ...s.input, ...(wasBreak ? PLAY_INPUT : { a: 0, b: 0, elevation: 0 }) },
     readout: null,
   });
-  if (shotHook?.(get().last!)) return;
   defaultAim();
   setInput({});
 }
@@ -564,7 +474,6 @@ function restore(q: Snapshot): void {
 }
 
 export function undo(): void {
-  if (get().training) return;
   if (get().phase === 'replay') set({ phase: 'aim' });
   const q = undoStack.pop();
   if (q) {
@@ -575,7 +484,7 @@ export function undo(): void {
 
 /** Back to how this rack or layout started. */
 export function resetTable(): void {
-  if (!origin || get().phase === 'run' || get().training) return;
+  if (!origin || get().phase === 'run') return;
   undoStack.length = 0;
   restore(origin);
   set({ idealAim: null, last: null });
@@ -584,7 +493,7 @@ export function resetTable(): void {
 /** Put the last shot back exactly as it was, optionally with the ideal line shown. */
 export function retry(ideal: number | null = null): void {
   const { last } = get();
-  if (!last || get().training) return;
+  if (!last) return;
   undo();
   set({ input: last.input, idealAim: ideal, elevation: withElevation(last.start, last.input), last });
 }

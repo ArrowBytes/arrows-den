@@ -14,7 +14,7 @@ export default defineConfig({
       manifest: {
         name: 'Arrows Den',
         short_name: 'Arrows Den',
-        description: 'A free 3D pool trainer with accurate physics.',
+        description: 'A free 3D pool game with accurate physics.',
         display: 'fullscreen',
         orientation: 'any',
         background_color: '#0b0806',

@@ -1,4 +1,19 @@
-import type { FigureId } from './types';
+export type FigureId =
+  | 'controls'
+  | 'stance'
+  | 'ghost'
+  | 'fractions'
+  | 'speed'
+  | 'tips'
+  | 'tangent'
+  | 'throw'
+  | 'squirt'
+  | 'rail'
+  | 'angles'
+  | 'diamonds'
+  | 'jump'
+  | 'masse'
+  | 'break';
 
 export interface Topic {
   id: string;

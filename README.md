@@ -2,7 +2,12 @@
 
 **Play it: [arrows-den.pages.dev](https://arrows-den.pages.dev)**
 
-A free 3D pool trainer that runs in the browser. It teaches aiming, shot choice, cue-ball control and practice on an accurate simulation of a 9-foot table. It plays 9-ball, 8-ball and free practice.
+A free 3D pool game that runs in the browser, on an accurate simulation of a 9-foot table.
+
+- **9-ball** and **8-ball**, with full rules, alone or with two players on one screen
+- **Practice**, a free table where you can place the balls anywhere
+- **Coach me**, which suggests a shot and explains your last miss
+- A **pool guide** to look things up in, and layouts you can save or share as a link
 
 There is no account, server, tracking or advertising. Everything you do stays in your browser.
 
@@ -21,7 +26,7 @@ npm run dev
 npm test
 ```
 
-runs the physics, rules, coach, guide and drill tests, including random-play property tests.
+runs the physics, rules, coach and guide tests, including random-play property tests.
 
 ```bash
 npx playwright install chromium webkit
@@ -69,7 +74,7 @@ Wrangler asks you to log in and to name the project the first time.
 | `src/physics`              | The simulation. No browser or 3D code              |
 | `src/rules`                | 9-ball and 8-ball                                  |
 | `src/coach`                | Shot finding, scoring, explanations, shot analysis |
-| `src/lessons`              | The pool guide and 13 drills, as data              |
+| `src/guide`                | The pool guide, as data                            |
 | `src/scene`                | Table, balls, room, people, cameras, sound         |
 | `src/ui`                   | Panels and controls                                |
 | `src/state`, `src/workers` | Shared state, saved data, background work          |

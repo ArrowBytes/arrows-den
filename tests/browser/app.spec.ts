@@ -151,7 +151,7 @@ test('no accessibility violations in any view', async ({ table: p }) => {
     ).toEqual([]);
   };
   await scan('table');
-  for (const name of ['Drills', 'Progress', 'Layouts', 'Settings', 'Keyboard shortcuts']) {
+  for (const name of ['Layouts', 'Settings', 'Keyboard shortcuts']) {
     await menu(p, name);
     await expect(p.locator('aside')).toBeVisible();
     await scan(name);
@@ -197,35 +197,6 @@ test('a layout survives as a link, and a broken link or broken storage does no h
   await expect(p.getByRole('button', { name: 'Shoot' })).toBeEnabled();
 });
 
-test('progress is recorded, exported, cleared and imported', async ({ table: p }) => {
-  await menu(p, 'Drills');
-  await p
-    .getByRole('button', { name: /^Short/ })
-    .first()
-    .click();
-  await p.evaluate(() => {
-    // Line the drill's straight shot up exactly.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { session, actions } = (window as any).__llb;
-    const [c, o] = session.getState().balls;
-    actions.setInput({ aim: Math.atan2(o.y - c.y, o.x - c.x) });
-  });
-  await p.waitForTimeout(200);
-  await p.keyboard.press('Space');
-  await settled(p, 1);
-  await expect(p.getByText('Good.').locator('visible=true')).toBeVisible();
-  await menu(p, 'Progress');
-  await expect(p.getByText('1 of 1 pots made')).toBeVisible();
-  const wait = p.waitForEvent('download');
-  await p.getByRole('button', { name: 'Export' }).click();
-  const file = await (await wait).path();
-  await p.getByRole('button', { name: 'Clear' }).click();
-  await p.getByRole('button', { name: 'Clear for good' }).click();
-  await expect(p.getByText('Nothing recorded yet')).toBeVisible();
-  await p.getByLabel('Progress file').setInputFiles(file);
-  await expect(p.getByText('1 of 1 pots made')).toBeVisible();
-});
-
 test('survives losing the graphics context', async ({ table: p }) => {
   await p.evaluate(async () => {
     const gl = document.querySelector('canvas')!.getContext('webgl2')!;
@@ -268,20 +239,6 @@ test('fine aim: a hundredth of a degree with Shift and on the touch strip', asyn
     const r = (await b.boundingBox())!;
     expect(Math.min(r.width, r.height), await b.innerText()).toBeGreaterThanOrEqual(40);
   }
-});
-
-test('ghost drill: break, ball in hand with the playing cue, then a scored miss', async ({ table: p }) => {
-  await menu(p, 'Drills');
-  await p.getByRole('button', { name: /^3 balls/ }).click();
-  await p.keyboard.press('Space');
-  await settled(p, 1);
-  const s = await p.evaluate(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const q = (window as any).__llb.session.getState();
-    return { placing: q.placing, cue: q.input.cue, hold: q.hold };
-  });
-  expect(s).toEqual({ placing: true, cue: 'playing', hold: null });
-  await expect(p.getByRole('button', { name: 'Show me' })).toHaveCount(0);
 });
 
 test('Space shoots after a button was clicked with the mouse', async ({ table: p }) => {
@@ -363,62 +320,6 @@ test('dragging the cue ball places it, and clicking the cloth aims there @webkit
   const spot = await screenAt(p, goal.x, goal.y);
   await (isMobile ? p.touchscreen.tap(spot.x, spot.y) : p.mouse.click(spot.x, spot.y));
   expect((await probe(p)).aim).toBeCloseTo(Math.atan2(goal.y - moved.y, goal.x - moved.x), 1);
-});
-
-/** Aim the cue ball straight at the only object ball, turned by `off` radians, then play it out. */
-const straightAt = async (p: Page, shots: number, off = 0, b = 0, speed = 2.4): Promise<void> => {
-  await p.evaluate(
-    ([off, b, speed]) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { session, actions } = (window as any).__llb;
-      const balls: { id: number; x: number; y: number }[] = session.getState().balls;
-      const c = balls.find((o) => o.id === 0)!;
-      const o = balls.find((o) => o.id !== 0)!;
-      actions.setInput({ aim: Math.atan2(o.y - c.y, o.x - c.x) + off!, b, speed });
-    },
-    [off, b, speed],
-  );
-  await p.keyboard.press('Space');
-  await settled(p, shots);
-};
-
-test('a drill moves on by itself after a pot, and waits after a miss @webkit', async ({ table: p }) => {
-  await menu(p, 'Drills');
-  const drill = p.locator('li, section, div').filter({ hasText: 'Straight-in' });
-  await drill
-    .getByRole('button', { name: /^Short/ })
-    .first()
-    .click();
-  const at = (n: number, of = 10) => p.getByText(new RegExp(`^${n} of ${of}\\.`)).locator('visible=true');
-  await expect(at(1)).toBeVisible();
-  const { shots } = await probe(p);
-  await straightAt(p, shots + 1);
-  await expect(at(2)).toBeVisible({ timeout: 2500 });
-  await expect(p.getByText('Score 1 of 10').locator('visible=true')).toBeVisible();
-  expect((await probe(p)).balls).toHaveLength(2);
-  // A miss stays up with its explanation until the player is ready.
-  await straightAt(p, (await probe(p)).shots + 1, 0.3);
-  await p.waitForTimeout(3200);
-  await expect(at(2)).toBeVisible();
-  await p.getByRole('button', { name: 'Next' }).locator('visible=true').click();
-  await expect(at(3)).toBeVisible();
-  // Straight on with the next shot, then leaving at once must not bring the drill back.
-  await straightAt(p, (await probe(p)).shots + 1);
-  await p.getByRole('button', { name: 'Leave this drill' }).locator('visible=true').click();
-  await p.waitForTimeout(1500);
-  await expect(p.getByText('Straight-in')).toHaveCount(0);
-});
-
-test('a drill also moves on when the pot drops but the cue ball runs off', async ({ table: p }) => {
-  await menu(p, 'Drills');
-  await p
-    .getByRole('button', { name: /^Wide targets/ })
-    .first()
-    .click();
-  await straightAt(p, (await probe(p)).shots + 1, 0, -0.4, 4.5);
-  await expect(p.getByText('1 of 9. Score 0 of 9.').locator('visible=true')).toBeVisible();
-  await expect(p.getByText(/^Pot made, but/).locator('visible=true')).toBeVisible();
-  await expect(p.getByText(/^2 of 9\. Score 0/).locator('visible=true')).toBeVisible({ timeout: 4000 });
 });
 
 test('a shot makes real sound that does not distort', async ({ page: p }) => {

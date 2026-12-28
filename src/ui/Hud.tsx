@@ -48,24 +48,6 @@ export function TopBar({ onCoach }: { onCoach?: () => void }) {
       <button
         className="btn btn-quiet"
         onClick={() => {
-          setPanel('drills');
-          setOpen(false);
-        }}
-      >
-        Drills
-      </button>
-      <button
-        className="btn btn-quiet"
-        onClick={() => {
-          setPanel('progress');
-          setOpen(false);
-        }}
-      >
-        Progress
-      </button>
-      <button
-        className="btn btn-quiet"
-        onClick={() => {
           setPanel('layouts');
           setOpen(false);
         }}
@@ -153,8 +135,6 @@ export function Status() {
   const phase = useSession((s) => s.phase);
   const contact = useSession((s) => s.readout?.contact?.ball ?? null);
   const pocket = useSession((s) => s.readout?.pocket ?? null);
-  const training = useSession((s) => s.training);
-  if (training) return null;
   if (!game)
     return mode === 'practice' && phase === 'aim' ? (
       <p className="surface px-3 py-1.5 text-center text-[13px] text-soft short:hidden">
@@ -402,7 +382,6 @@ export function Toolbar() {
   const canUndo = useSession((s) => s.canUndo);
   const last = useSession((s) => s.last !== null);
   const rate = useSession((s) => s.replaySpeed);
-  const training = useSession((s) => s.training);
   const Tool = ({
     label,
     onClick,
@@ -435,19 +414,19 @@ export function Toolbar() {
       </select>
       {phase === 'aim' ? (
         <>
-          <Tool label="Undo" onClick={undo} disabled={!canUndo || training}>
+          <Tool label="Undo" onClick={undo} disabled={!canUndo}>
             <IconUndo />
           </Tool>
-          <Tool label="Retry" onClick={() => retry()} disabled={!last || !canUndo || training}>
+          <Tool label="Retry" onClick={() => retry()} disabled={!last || !canUndo}>
             <IconRetry />
           </Tool>
           <Tool label="Replay" onClick={() => startReplay()} disabled={!last}>
             <IconPlay />
           </Tool>
-          <Tool label="Reset" onClick={resetTable} disabled={training}>
+          <Tool label="Reset" onClick={resetTable}>
             <IconReset />
           </Tool>
-          <Tool label="Re-rack" onClick={() => newRack()} disabled={training}>
+          <Tool label="Re-rack" onClick={() => newRack()}>
             <IconRack />
           </Tool>
         </>
@@ -494,7 +473,7 @@ export function Hint() {
   const breaking = useSession((s) => s.game?.phase === 'break');
   if (seen || busy || phase !== 'aim') return null;
   return (
-    <p data-cover="end" className="surface px-3 py-2 text-center text-[14px] stack:mx-auto">
+    <p data-cover="end" className="surface px-3 py-2 text-center text-[14px] stack:mx-auto wide:tall:mt-12">
       {breaking
         ? 'Drag to aim, then press Shoot to break.'
         : 'Tap a ball to aim at it, then drag. When the orange line runs into a pocket, shoot.'}

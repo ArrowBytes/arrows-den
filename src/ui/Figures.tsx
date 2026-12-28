@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { FigureId } from '../lessons/types';
+import type { FigureId } from '../guide/topics';
 
 const INK = '#f1e8d8';
 const SOFT = '#c2b5a0';

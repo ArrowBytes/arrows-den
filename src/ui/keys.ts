@@ -13,7 +13,6 @@ import {
   undo,
   useSession,
 } from '../state/session';
-import { next, useTraining } from '../state/training';
 import { live } from '../state/live';
 import { sound } from '../scene/sound';
 import { CAMERA_ORDER } from './Hud';
@@ -85,20 +84,15 @@ export function useKeys(onCoach: () => void): void {
         e: () => setInput({ elevation: Math.max(i.elevation, s.elevation.min) + 0.0175 }),
         q: () => setInput({ elevation: i.elevation - 0.0175 }),
         l: () => useSession.setState({ locked: !s.locked }),
-        ' ': () =>
-          s.phase === 'aim'
-            ? s.training && s.hold && useTraining.getState().verdict
-              ? next()
-              : void shoot()
-            : void (live.skip = true),
+        ' ': () => (s.phase === 'aim' ? void shoot() : void (live.skip = true)),
         b: () => {
-          placingKeys = !placingKeys && (s.placing || (s.mode === 'practice' && !s.training));
+          placingKeys = !placingKeys && (s.placing || s.mode === 'practice');
         },
-        c: () => !s.training && onCoach(),
+        c: onCoach,
         u: undo,
         r: () => retry(),
         p: () => startReplay(),
-        n: () => s.phase === 'aim' && !s.training && newRack(),
+        n: () => s.phase === 'aim' && newRack(),
         i: () => setPanel('info'),
         '?': () => setPanel('shortcuts'),
       };

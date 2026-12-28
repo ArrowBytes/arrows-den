@@ -36,14 +36,6 @@ export const useAssist = create<Assist>(() => ({
   reveal: null,
 }));
 
-type AnalysisHook = (a: ShotAnalysis, s: Session) => void;
-const hooks = new Set<AnalysisHook>();
-/** Progress tracking and drills listen here. */
-export const onAnalysis = (h: AnalysisHook): (() => void) => {
-  hooks.add(h);
-  return () => hooks.delete(h);
-};
-
 export const systemTarget = (s: Session = useSession.getState()): number | null => {
   const list = targets(s);
   const want = useAssist.getState().systemBall;
@@ -89,8 +81,6 @@ function review(s: Session): void {
   if (rec.game?.phase === 'break') return;
   if (rec.game?.kind === 'nine' && rec.game.pushOut) return;
   if (rec.game?.kind === 'eight' && rec.game.call === 'safety') return;
-  // Without a pocket in mind only the obvious failures count toward progress.
-  const counts = !!rec.target || !!rec.result.strike?.miscue || rec.facts.firstHit === null;
   const { p, table } = world();
   const { skill } = useSettings.getState();
   const { preset } = activeAids();
@@ -113,7 +103,6 @@ function review(s: Session): void {
     .then((analysis) => {
       const now = useSession.getState();
       if (now.shots !== s.shots) return;
-      if (counts) for (const h of hooks) h(analysis, now);
       if (now.phase !== 'aim') return;
       useAssist.setState({
         analysis,

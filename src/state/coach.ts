@@ -103,7 +103,7 @@ export function lineUp(): void {
 /** Advice belongs to one table position; drop it when that changes. */
 export function startCoach(): () => void {
   return useSession.subscribe((s, o) => {
-    if (useCoach.getState().status === 'off' || s.demo || o.demo) return;
+    if (useCoach.getState().status === 'off') return;
     const moved =
       s.balls !== o.balls &&
       s.balls.some(

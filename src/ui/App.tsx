@@ -6,10 +6,8 @@ import { refreshAssist, startAssist, useAssist } from '../state/assist';
 import * as actions from '../state/session';
 import { newRack, setLayout, useSession } from '../state/session';
 import { coachMe, startCoach, useCoach } from '../state/coach';
-import { startProgress, useProgress } from '../state/progress';
-import { startTraining, useTraining } from '../state/training';
 import { CoachCard } from './Coach';
-import { DrillsPanel, InfoPanel, ProgressPanel, TrainingCard } from './Learn';
+import { InfoPanel } from './Guide';
 import { DiamondCard, PathCard } from './Assist';
 import { useSettings, world } from '../state/settings';
 import { Hint, Messages, Readout, Status, Toolbar, TopBar } from './Hud';
@@ -31,8 +29,7 @@ export function App() {
   const host = useRef<HTMLDivElement>(null);
   const [fail, setFail] = useState<'none' | 'webgl' | 'lost'>('none');
   const panel = useSession((s) => s.panel);
-  const learning = useTraining((s) => s.kind !== null);
-  const coaching = useCoach((s) => s.status !== 'off') || learning;
+  const coaching = useCoach((s) => s.status !== 'off');
   const coach = useCallback(() => void coachMe(), []);
   useKeys(coach);
   useEffect(() => {
@@ -48,11 +45,6 @@ export function App() {
       offs.push(
         startAssist(),
         startCoach(),
-        startProgress(),
-        startTraining(),
-        useTraining.subscribe((c, o) => {
-          if (c.zones !== o.zones) sc.setZones(c.zones);
-        }),
         useCoach.subscribe((c, o) => {
           if (c.zones !== o.zones) sc.setZones(c.zones);
         }),
@@ -76,8 +68,6 @@ export function App() {
           settings: useSettings,
           assist: useAssist,
           coach: useCoach,
-          training: useTraining,
-          progress: useProgress,
         };
     } catch (e) {
       console.error(e);
@@ -127,7 +117,7 @@ export function App() {
               </h2>
               <p className="mt-3 text-soft">
                 {fail === 'lost'
-                  ? 'Your device reclaimed the graphics memory. The table normally returns by itself; if it does not, reload the page. Your settings and progress are safe.'
+                  ? 'Your device reclaimed the graphics memory. The table normally returns by itself; if it does not, reload the page. Your settings are safe.'
                   : 'Arrows Den needs WebGL2. Update your browser, or turn on hardware acceleration in its settings, then reload.'}
               </p>
               <button className="btn btn-brass mt-5" onClick={() => location.reload()}>
@@ -136,7 +126,7 @@ export function App() {
             </div>
           </div>
         )}
-        <TopBar onCoach={learning ? undefined : coach} />
+        <TopBar onCoach={coach} />
         <div className="pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col items-center gap-2 px-3 short:top-2 short:z-20">
           <div className={`wide:hidden ${coaching ? 'hidden' : 'recede'}`}>
             <Status />
@@ -152,13 +142,15 @@ export function App() {
               <Readout />
             </div>
           )}
-          <div className="w-full wide:hidden">{learning ? <TrainingCard /> : <CoachCard />}</div>
+          <div className="w-full wide:hidden">
+            <CoachCard />
+          </div>
         </div>
         <div className="pointer-events-none absolute top-16 left-3 z-10 flex flex-col gap-2 stack:hidden short:top-12 short:left-2">
           <div className={`self-start ${coaching ? 'short:hidden' : 'recede'}`}>
             <Status />
           </div>
-          {learning ? <TrainingCard /> : <CoachCard />}
+          <CoachCard />
           <DiamondCard />
         </div>
         <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end gap-2 p-3 wide:flex-row wide:items-end wide:justify-between short:p-2">
@@ -178,8 +170,6 @@ export function App() {
           </div>
         </div>
         {panel === 'info' && <InfoPanel />}
-        {panel === 'drills' && <DrillsPanel />}
-        {panel === 'progress' && <ProgressPanel />}
         {panel === 'settings' && <SettingsPanel />}
         {panel === 'layouts' && <LayoutsPanel />}
         {panel === 'shortcuts' && <ShortcutsPanel />}
